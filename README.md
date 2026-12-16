@@ -1,10 +1,12 @@
 # Minha Pilha
 
+O **leitor de CBZ** abre arquivos locais, sugere histórias pelo nome e permite vincular uma edição ou um encadernado. Ao concluir, atualiza as ocorrências equivalentes da sua pilha. A página é privada e acompanha a conta. [Como ler e retomar](docs/GUIA.md).
+
 Biblioteca pessoal de quadrinhos e mangás, com ordens de leitura, diário com releituras, tags pessoais, busca global, compartilhamento por link, metas mensais, avaliações, anotações, listas próprias, lixeira e perfil sincronizado.
 
 Agora as histórias com numeração identificada podem ser abertas por série e edição. O progresso das mesmas edições se propaga entre listas da própria conta, com indicação de leitura parcial. Veja [edições, correspondências e backups](docs/EDICOES.md).
 
-**[Abrir o site](https://diabetico2.github.io/Minha-pilha/)** · [Guia de uso](docs/GUIA.md) · [Firebase e sincronização](docs/FIREBASE.md) · [Roteiro de apresentação de DB2](docs/DB2.md)
+**[Abrir o site](https://allanjosediabetic.github.io/Minha-pilha/)** · [Guia de uso](docs/GUIA.md) · [Firebase e sincronização](docs/FIREBASE.md) · [Roteiro de apresentação de DB2](docs/DB2.md)
 
 ## Organização
 
@@ -15,6 +17,8 @@ assets/
   data/            Catálogo de leitura e índice das imagens
   images/          Ícone do app e capas do catálogo
   vendor/firebase/ SDK do Firebase, fonte de compilação e licença
+  vendor/zip/      zip.js 2.27.0 e licença BSD-3-Clause
+  fonts/           Barlow Condensed e licença SIL OFL
 config/            Configuração pública do aplicativo Firebase
 firebase/          Regras de acesso ao banco
 docs/
@@ -53,6 +57,8 @@ Firebase Authentication e Realtime Database usam o plano gratuito Spark. A confi
 Mover arquivos do site não muda as chaves do armazenamento local nem o endereço do banco. Backup completo e compartilhamento de listas continuam em JSON. Veja os procedimentos no [guia](docs/GUIA.md).
 
 ## Versões preservadas
+
+- Antes do leitor de CBZ e da nova página inicial: tag `backup/pre-leitor-cbz-51a384d`.
 
 - Antes do refinamento visual das edições: tag `backup/pre-refino-visual-211e483`.
 - Antes das edições individuais e marcações cruzadas: tag `backup/pre-edicoes-cruzadas-14f7b63`.

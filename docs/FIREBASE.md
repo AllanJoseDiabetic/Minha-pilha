@@ -1,15 +1,17 @@
 # Ativar contas e sincronização
 
+Os pontos do leitor usam o mapa privado `piles/{uid}/current`. As chaves lógicas `cbz:<hash>` são codificadas em hexadecimal como os demais marcadores. O hash é calculado sobre os CRCs e tamanhos das páginas em ordem, sem o nome do download. O valor é um JSON curto com página, total, vínculo da história e edição, data de atualização e estado de conclusão. A conclusão usa a mesma atualização da pilha que envia `read`, `completedAt` e `issueRead`. Não há upload do arquivo ou das páginas, nem alteração de regras.
+
 O site continua no GitHub Pages. O Firebase fornece Authentication (e-mail e senha) e Realtime Database, no plano **Spark**, sem cartão. Não é necessário Firestore, Storage, Functions, Analytics nem plano Blaze.
 
-O projeto ativo é `minha-pilha-diabetico2`, com Realtime Database em `us-central1`. O domínio `diabetico2.github.io` está autorizado e as regras de `firebase/database.rules.json` foram publicadas. O plano foi confirmado no console como **Spark — US$ 0/mês**, sem vincular faturamento. Ao atingir a cota gratuita, o serviço pode ficar indisponível até a renovação; mantenha o projeto no Spark para evitar cobranças por excedentes.
+O projeto ativo é `minha-pilha-diabetico2`, com Realtime Database em `us-central1`. O site agora usa `allanjosediabetic.github.io`. As regras de `firebase/database.rules.json` foram publicadas. O plano foi confirmado no console como **Spark — US$ 0/mês**, sem vincular faturamento. Ao atingir a cota gratuita, o serviço pode ficar indisponível até a renovação; mantenha o projeto no Spark para evitar cobranças por excedentes.
 
 ## Configuração inicial
 
 1. Entre em https://console.firebase.google.com/ com a conta Google que será proprietária do projeto.
 2. Crie o projeto **Minha Pilha**, no plano Spark. Analytics é opcional e não é usado pelo site.
 3. Em **Authentication → Sign-in method**, habilite **E-mail/senha**. Não é necessário habilitar link por e-mail.
-4. Em **Authentication → Settings → Authorized domains**, adicione `diabetico2.github.io`.
+4. Em **Authentication → Settings → Authorized domains**, adicione `allanjosediabetic.github.io`.
 5. Crie um **Realtime Database** em modo bloqueado. Em **Rules**, publique o conteúdo de `firebase/database.rules.json`. Não use modo de teste nem acesso público.
 6. Registre um aplicativo **Web** chamado **Minha Pilha** nas configurações do projeto. Não precisa ativar Firebase Hosting.
 7. Copie a configuração pública do aplicativo para `config/firebase-config.js`, incluindo a URL exata do Realtime Database:

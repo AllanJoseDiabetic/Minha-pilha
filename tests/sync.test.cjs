@@ -90,6 +90,24 @@ async function client(server, storage = new Map(), passwordAPI = {}) {
   };
 }
 (async()=>{
+  await test('CBZ page and completion survive reconnect without replacing a manual marker or crossing accounts',async()=>{
+    const server=fakeServer(),a=await client(server),b=await client(server),c=await client(server);
+    const id='cbz:'+'a'.repeat(64), key='batman:4:0';
+    const point={page:6,total:20,key,issue:'',at:1700000000000,done:false};
+    a.login('one'); b.login('one'); c.login('two');
+    b.edit('current','batman','batman:4:10'); await b.flush();
+    a.connect(false);a.edit('current',id,JSON.stringify(point));
+    assert.equal(b.app.getProgress().current[id],undefined);
+    a.connect(true);await a.flush();
+    assert.deepEqual(JSON.parse(b.app.getProgress().current[id]),point);
+    b.edit('current',id,JSON.stringify({...point,page:20,done:true}));
+    b.edit('read',key,true);await b.flush();
+    assert.equal(a.app.getProgress().read[key],true);
+    assert.equal(a.app.getProgress().current.batman,'batman:4:10');
+    assert.equal(JSON.parse(a.app.getProgress().current[id]).done,true);
+    assert.equal(c.app.getProgress().current[id],undefined);
+    assert.equal(c.app.getProgress().read[key],undefined);
+  });
   await test('production app bridge preserves guest memory and switches account caches',()=>{
     const source=fs.readFileSync(path.join(__dirname,'../assets/js/app.js'),'utf8');
     const initial=empty();initial.read.guest=true;

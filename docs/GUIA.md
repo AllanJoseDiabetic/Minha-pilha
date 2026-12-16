@@ -1,10 +1,23 @@
-# Minha Pilha — Edição 02
+# Minha Pilha — Edição 03
 
 Versão atualizada da biblioteca pessoal de quadrinhos, pronta para abrir no navegador ou substituir a versão anterior no GitHub Pages.
 
 ## Abrir
 
 Extraia o ZIP e abra **index.html**. Mantenha os arquivos juntos na mesma pasta. A prévia aberta no Codex funciona enquanto o servidor local estiver ativo; o pacote funciona independentemente dessa prévia.
+
+## Leitor de CBZ
+
+1. Para sincronizar entre aparelhos, entre na sua conta. Abra **Abrir CBZ** no topo ou **Ler CBZ** numa história. O ícone de livro ao lado de um número vincula apenas aquela edição.
+2. Escolha ou arraste um CBZ sem senha. O leitor usa o nome do arquivo para sugerir opções. Por exemplo, `Batman_Year_One_The_Deluxe_Edition_TPB.cbz` vira uma busca por *Batman Year One*. Confira a lista e o ano. Se precisar, edite a busca e escolha a versão correta.
+3. Use **Vincular e ler** ou **Ler sem vincular**. Para mudar de ideia, use o ícone de corrente no leitor. É possível avançar pelas setas, deslizar na horizontal com a página ajustada ou digitar uma página. Os botões de zoom, ajuste de largura e tela cheia (atalho F nos navegadores compatíveis) ficam no topo.
+4. Ao terminar a última página, use **Concluir** ou avance mais uma vez. A história escolhida e as edições correspondentes ficam marcadas como lidas. Para um número avulso o restante do encadernado continua pendente. Sem vínculo, apenas o marcador do arquivo é atualizado.
+
+**Retomar CBZ** reabre a última leitura em andamento na mesma aba quando o arquivo ainda está disponível. Depois de recarregar o site ou trocar de aparelho, selecione o mesmo CBZ. A página é salva a cada imagem exibida, inclusive durante a leitura sem vínculo. A conta sincroniza o marcador quando a conexão volta. As imagens ficam no seu aparelho. O leitor funciona com arquivos locais e não depende de conta no site de origem.
+
+O leitor aceita JPG, PNG, WebP, GIF, BMP e AVIF conforme o navegador. Cada página pode ter até 64 MB e o arquivo pode conter até 12 mil entradas. Os nomes das páginas e pastas determinam a ordem de leitura. Um arquivo com páginas diferentes pode gerar um novo marcador.
+
+Os comandos **Salvar backup** e **Restaurar** ficam no menu do canto superior direito. O JSON preserva os marcadores, sem incluir os CBZ.
 
 ## O que mudou
 

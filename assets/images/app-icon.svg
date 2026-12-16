@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#edcf70"/><text x="96" y="123" text-anchor="middle" font-family="Georgia,serif" font-size="89" font-weight="bold" letter-spacing="-8" fill="#101113">mp.</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="40" fill="#121419"/>
+  <g transform="translate(21 29) rotate(-8 75 68) scale(3.4)" fill="#ffce45">
+    <path d="m5 10 28-8 8 24-28 8Z"/>
+    <path fill="#121419" stroke="#121419" stroke-width="3" d="m5 10 30 1 1 24-30 1Z"/>
+    <path d="M3 11h31l3 26H6Z"/>
+    <path stroke="#121419" stroke-width="3" d="M9 18h19m-18 6h12m-11 6h15"/>
+  </g>
+</svg>

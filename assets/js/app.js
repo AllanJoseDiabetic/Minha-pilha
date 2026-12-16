@@ -45,9 +45,10 @@
     try{localStorage.setItem(key,JSON.stringify({version:8,schema:'minha-pilha-progress',exportedAt:new Date().toISOString(),app:'Minha Pilha',progress:blankState(state)}));}
     catch{throw Error('Não foi possível guardar o backup anterior. Baixe seu backup e libere espaço no navegador antes de marcar edições.');}
   }
-  function markRead(keys,checked){
+  function markRead(keys,checked,bookmark){
     protectIssueBackup();
     const result=window.PilhaIssues.mark(issueIndex,state,keys,checked,new Date().toISOString());
+    if (bookmark) state.current[bookmark.id] = bookmark.value;
     save();renderNav();renderOrder();
     const others=new Set(result.crossed.map(key=>issueIndex.rows.get(key)?.orderId).filter(id=>id&&id!==selected));
     if(others.size)toast(`Edição ${checked?'marcada':'desmarcada'} também em ${others.size} outra(s) lista(s).`);
@@ -59,7 +60,7 @@
     if(!row.issues.length)return `<details class="issue-tree issue-unknown"><summary>Conteúdo da história</summary><p>A fonte não informa a numeração das edições. Use a marcação da história completa; nenhum vínculo automático foi presumido.</p></details>`;
     const groups=row.groups.map(group=>`<details class="issue-series" open><summary><span class="issue-series-name">${escapeHtml(group.label)}</span><small class="issue-series-version">${group.linked?(group.version.startsWith('y')?group.version.slice(1):'vol. '+group.version.slice(1)):'Marcação local'}</small></summary>${!group.linked?'<p class="issue-local-hint">Referência sem vínculo confirmado com outras histórias.</p>':''}<div class="issue-leaves">${group.issues.map(issue=>{
       const checked=!!issueView.marks.get(issue.id)?.read,occurrences=issueIndex.byIssue.get(issue.id)||[],other=occurrences.filter(k=>k!==key);
-      return `<div class="issue-leaf"><label><input type="checkbox" class="issue-check" data-issue="${escapeHtml(issue.id)}" ${checked?'checked':''} aria-label="Marcar ${escapeHtml(issue.title)} como lido"><span class="issue-number">#${escapeHtml(issue.number)}</span><span class="issue-read-label" aria-hidden="true">Lida</span></label>${other.length?`<button class="text-button issue-matches" data-issue="${escapeHtml(issue.id)}" aria-label="Ver ${other.length} ${other.length===1?'outra história':'outras histórias'} com ${escapeHtml(issue.title)}">↗ ${other.length} ${other.length===1?'outra história':'outras histórias'}</button>`:''}</div>`;
+      return `<div class="issue-leaf"><label><input type="checkbox" class="issue-check" data-issue="${escapeHtml(issue.id)}" ${checked?'checked':''} aria-label="Marcar ${escapeHtml(issue.title)} como lido"><span class="issue-number">#${escapeHtml(issue.number)}</span><span class="issue-read-label" aria-hidden="true">Lida</span></label><button class="read-cbz" title="Ler CBZ desta edição" data-part="${escapeHtml(issue.id)}" aria-label="Ler CBZ de ${escapeHtml(issue.title)}">${window.pilhaIcon("book")}</button>${other.length?`<button class="text-button issue-matches" data-issue="${escapeHtml(issue.id)}" aria-label="Ver ${other.length} ${other.length===1?'outra história':'outras histórias'} com ${escapeHtml(issue.title)}">↗ ${other.length} ${other.length===1?'outra história':'outras histórias'}</button>`:''}</div>`;
     }).join('')}</div></details>`).join('');
     return `<details class="issue-tree ${status.read?'issues-complete':status.partial?'issues-partial':''}" data-issue-row="${escapeHtml(key)}" ${expandedGroups.has('issues:'+key)?'open':''}><summary><span class="issue-tree-title">Edições desta história</span><span class="issue-count">${status.done} / ${status.total} lidas</span></summary><div class="issue-progress" aria-hidden="true"><span style="width:${Math.round(status.done/status.total*100)}%"></span></div>${!row.complete?'<p class="issue-help">A fonte também menciona conteúdo sem numeração. Depois das edições, confirme a leitura completa na caixa da história.</p>':''}${groups}</details>`;
   }
@@ -132,8 +133,8 @@
     return blankState();
   }
 
-  function save() {
-    refreshIssueView();
+  function save(bookmarkOnly = false) {
+    if (!bookmarkOnly) refreshIssueView();
     state.savedAt = new Date().toISOString();
     if (!applyingRemote) window.PilhaCloud?.changed(state);
     const serialized = JSON.stringify(state);
@@ -148,12 +149,17 @@
       storageWarning = true;
       toast('Não foi possível salvar no navegador. Baixe um backup para guardar suas alterações.');
     }
+    if (bookmarkOnly) {
+      updateSaveStatus();
+      return !storageWarning;
+    }
     updateStats();
     renderFeatured();
     updateSaveStatus();
     window.PilhaHome?.refresh();
     window.PilhaProfileUI?.refresh();
     window.PilhaReadingUI?.refresh();
+    window.PilhaReader?.refresh();
   }
 
   function counts(order) {
@@ -359,6 +365,13 @@
     if (!order) return;
     applyOrderTheme(order);
     const progress = counts(order);
+    const banner = $('#orderArt');
+    if (banner) {
+      const url = order.cover || window.PILHA_CATALOGUE_COVERS?.[order.id]?.url;
+      banner.hidden = !url;
+      if (url) banner.src = url;
+      else banner.removeAttribute('src');
+    }
     const batmanModern = order.id === 'batman-reading-order-the-modern-age-post-crisis';
     $('#libraryTitle').textContent = order.personal ? order.title : batmanModern ? 'Batman' : shortTitle(order.title);
     window.PilhaPersonalUI?.selected(order.personal ? order.id : null);
@@ -406,7 +419,7 @@
           visible++;
           const note = state.notes[key]?.trim();
           const date = issueView.completedAt[key];
-          return `<div class="comic-row ${companion ? 'companion-row' : ''} ${read ? 'is-read' : ''} ${current ? 'is-current' : ''}" data-key="${escapeHtml(key)}"><input class="check" type="checkbox" ${read ? 'checked' : ''} aria-label="Marcar ${escapeHtml(entry.title)} como lido"><span class="comic-copy"><strong class="comic-title">${escapeHtml(entry.title)}</strong>${partial?'<span class="issue-partial">Leitura parcial</span>':''}${entry.details ? `<span class="comic-details">${escapeHtml(entry.details)}</span>` : ''}<span class="reading-metadata">${read && date ? `<span class="read-date">✓ Lido em ${formatDate(date)}</span>` : ''}${state.ratings[key] ? `<span class="read-rating">${'★'.repeat(state.ratings[key])}</span>` : ''}${note ? '<span class="note-saved">● Nota salva</span>' : ''}</span></span><span class="row-actions">${arcAction}<button class="note-btn ${note ? 'has-note' : ''}" type="button">${note || state.ratings[key] ? '✎ Avaliar / nota' : '☆ Avaliar / nota'}</button><button class="current-btn" type="button" title="${current ? 'Onde parei' : 'Marcar onde parei'}" aria-label="${current ? 'Onde parei' : 'Marcar onde parei'}: ${escapeHtml(entry.title)}">${current ? '★ Onde parei' : '☆ Marcar onde parei'}</button></span></div>${issueTree(key)}`;
+          return `<div class="comic-row ${companion ? 'companion-row' : ''} ${read ? 'is-read' : ''} ${current ? 'is-current' : ''}" data-key="${escapeHtml(key)}"><input class="check" type="checkbox" ${read ? 'checked' : ''} aria-label="Marcar ${escapeHtml(entry.title)} como lido"><span class="comic-copy"><strong class="comic-title">${escapeHtml(entry.title)}</strong>${partial?'<span class="issue-partial">Leitura parcial</span>':''}${entry.details ? `<span class="comic-details">${escapeHtml(entry.details)}</span>` : ''}<span class="reading-metadata">${read && date ? `<span class="read-date">✓ Lido em ${formatDate(date)}</span>` : ''}${state.ratings[key] ? `<span class="read-rating">${'★'.repeat(state.ratings[key])}</span>` : ''}${note ? '<span class="note-saved">● Nota salva</span>' : ''}</span></span><span class="row-actions">${arcAction}<button class="read-cbz" type="button" aria-label="Ler CBZ de ${escapeHtml(entry.title)}">${window.pilhaIcon("book")} Ler CBZ</button><button class="note-btn ${note ? 'has-note' : ''}" type="button">${note || state.ratings[key] ? '✎ Avaliar / nota' : '☆ Avaliar / nota'}</button><button class="current-btn" type="button" title="${current ? 'Onde parei' : 'Marcar onde parei'}" aria-label="${current ? 'Onde parei' : 'Marcar onde parei'}: ${escapeHtml(entry.title)}">${current ? '★ Onde parei' : '☆ Marcar onde parei'}</button></span></div>${issueTree(key)}`;
         };
         const main = makeRow(item, mainKey, false, groupAction);
         const companions = (item.companions || []).map((companion, companionIndex) => makeRow(companion, keyFor(order.id, sectionKey, order.personal ? item.key : itemIndex, companionIndex), true)).join('');
@@ -551,6 +564,7 @@
       window.PilhaPersonalUI?.close();
       window.PilhaExtras?.closePrivate();
       window.PilhaIssueUI?.close();
+      window.PilhaReader?.reset();
       refreshOrders();
       selected = orders.some(order => order.id === state.lastSelectedOrder) ? state.lastSelectedOrder : orders[0]?.id;
       query = ''; era = 'all'; filter = 'all'; $('#searchInput').value = '';
@@ -561,6 +575,7 @@
   $('#resetBtn').onclick = () => {
     const scope = accountId ? 'na sua conta e nos dispositivos sincronizados' : 'neste navegador';
     if (!confirm(`Apagar leituras, releituras, tags, notas, avaliações, metas, lixeira, favoritos, listas pessoais e toda a sua estante ${scope}? Links já publicados continuam ativos; gerencie-os em “Meus links públicos”.`)) return;
+    window.PilhaReader?.reset();
     const profile = state.profile;
     Object.keys(state).forEach(key => delete state[key]);
     Object.assign(state, blankState({ profile }));
@@ -633,6 +648,32 @@
   });
   window.PilhaApp = {
     getProgress: () => JSON.parse(JSON.stringify(state)),
+    reader: {
+      rows: () => issueIndex.rows.values(),
+      row: key => issueIndex.rows.get(key),
+      points: () => ({...state.current}),
+      store(owner, id, point, finish = false) {
+        if (owner !== accountId) throw Error('A conta mudou. Abra o arquivo novamente.');
+        const value = JSON.stringify(point);
+        if (!window.PilhaCBZ.bookmark(id,value)) throw Error('Ponto de leitura inválido.');
+        const row = issueIndex.rows.get(point.key);
+        if (point.key && (!row || point.issue && !row.issues.some(i=>i.id===point.issue)))
+          throw Error('Esta edição mudou de lista ou foi removida. Escolha o vínculo novamente.');
+        if (finish && row) {
+          if (point.page !== point.total) throw Error('A leitura ainda não chegou ao fim.');
+          markRead([point.issue || point.key],true,{id,value});
+          return !storageWarning;
+        }
+        state.current[id] = value;
+        return save(true);
+      }
+    },
+    toggleFavorite(id) {
+      if (!orders.some(order=>order.id===id)) return;
+      if (state.favoriteOrders[id]) delete state.favoriteOrders[id];
+      else state.favoriteOrders[id]=true;
+      save(); renderNav(); updateCollectionButtons(orders.find(o=>o.id===selected));
+    },
     getReadingProgress: () => ({...JSON.parse(JSON.stringify(state)),read:{...issueView.read},completedAt:{...issueView.completedAt}}),
     issues: {
       mark:markRead,
@@ -750,6 +791,7 @@
     setAccount(uid) {
       uid = uid || null;
       if (accountId === uid) return this.getProgress();
+      window.PilhaReader?.reset();
       accountMemory.set(accountId, this.getProgress());
       accountId = uid || null;
       KEY = uid ? `minha-pilha-account:${uid}` : 'minha-pilha-v1';
@@ -764,10 +806,23 @@
       selected = orders.some(order => order.id === state.lastSelectedOrder) ? state.lastSelectedOrder : orders[0]?.id;
       query = ''; era = 'all'; filter = 'all'; $('#searchInput').value = '';
       render();
+      window.PilhaReader?.refresh();
       return this.getProgress();
     },
     applyCloud(progress) {
       const incoming = validateProgress(progress);
+      // A page turn from this device (or another) doesn't change the catalogue.
+      const unchanged = window.PilhaSyncModel?.fields.every(field => {
+        const old = state[field], next = incoming[field];
+        return Object.keys({...old,...next}).every(key =>
+          (field==='current' && key.startsWith('cbz:')) || old[key]===next[key]);
+      });
+      if (unchanged) {
+        state.current = incoming.current;
+        applyingRemote = true;
+        try { save(true); window.PilhaReader?.refresh(); } finally { applyingRemote = false; }
+        return;
+      }
       // Selection and external-backup dates belong to this device.
       for (const field of ['read', 'current', 'notes', 'favoriteOrders', 'queueOrders', 'completedAt', 'customOrders', 'profile', 'ratings', 'goals', 'trash', 'tags', 'sessions', 'issueRead']) state[field] = incoming[field];
       refreshOrders();
