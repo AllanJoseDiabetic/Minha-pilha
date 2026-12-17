@@ -1,5 +1,7 @@
 # Minha Pilha
 
+**Meus arquivos** reúne os CBZ de uma pasta e suas subpastas, com capas, busca, progresso e próximo volume. A leitura é local. Em navegadores compatíveis, a pasta pode ser reconectada ao voltar. [Como escolher uma pasta](docs/GUIA.md#meus-arquivos).
+
 O **leitor de CBZ** abre arquivos locais, sugere histórias pelo nome e permite vincular uma edição ou um encadernado. Ao concluir, atualiza as ocorrências equivalentes da sua pilha. A página é privada e acompanha a conta. [Como ler e retomar](docs/GUIA.md).
 
 Biblioteca pessoal de quadrinhos e mangás, com ordens de leitura, diário com releituras, tags pessoais, busca global, compartilhamento por link, metas mensais, avaliações, anotações, listas próprias, lixeira e perfil sincronizado.
@@ -59,6 +61,7 @@ Mover arquivos do site não muda as chaves do armazenamento local nem o endereç
 ## Versões preservadas
 
 - Antes do leitor de CBZ e da nova página inicial: tag `backup/pre-leitor-cbz-51a384d`.
+- Antes de Meus arquivos: tag `backup/pre-meus-arquivos-967eb56`.
 
 - Antes do refinamento visual das edições: tag `backup/pre-refino-visual-211e483`.
 - Antes das edições individuais e marcações cruzadas: tag `backup/pre-edicoes-cruzadas-14f7b63`.

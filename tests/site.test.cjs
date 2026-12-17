@@ -41,7 +41,12 @@ const icon=JSON.parse(read('manifest.webmanifest')).icons[0].src;
 assert.ok(fs.existsSync(path.join(root,icon)));assert.ok(sw.includes(`'./${icon}'`));
 assert.match(read('assets/js/app.js'),/register\('\.\/sw\.js'/);
 for(const [,reference] of sw.matchAll(/'\.\/([^']+)'/g))assert.ok(fs.existsSync(path.join(root,reference.split('?')[0])),reference);
-for(const [,link] of read('README.md').matchAll(/\]\(([^)]+)\)/g))if(!link.startsWith('https:'))assert.ok(fs.existsSync(path.join(root,link)),link);
+for(const [,link] of read('README.md').matchAll(/\]\(([^)]+)\)/g)) {
+  if (link.startsWith('https:')) continue;
+  const [file,anchor]=link.split('#');
+  assert.ok(fs.existsSync(path.join(root,file)),link);
+  if (anchor) assert.ok(read(file).toLowerCase().replaceAll(' ','-').includes('#-'+anchor),link);
+}
 assert.equal(fs.readdirSync(root).filter(file=>/\.(js|css)$/.test(file)).join(','),'sw.js');
 console.log('PASS HTML, SDK import, manifest, documentation and offline cache point to the organized files');
 
@@ -60,5 +65,12 @@ function workerTest({cached=null,status=200}={}) {
   const b=workerTest();assert.equal(await b.request('https://example.test/Minha-pilha/assets/images/covers/test-hash.jpg'),b.response);assert.equal(b.stored.length,1);
   const c=workerTest({cached,status:404});assert.equal(await c.request('https://example.test/Minha-pilha/assets/js/app.js?v=16'),cached);assert.equal(c.stored.length,0);
   const d=workerTest({status:404});await d.request('https://example.test/Minha-pilha/assets/images/covers/missing.jpg');assert.equal(d.stored.length,0);
+  for (const asset of ['js/local-files','js/local-files-ui','js/cbz-reader','vendor/zip/zip.min','css/local-files']) {
+    const reference=references.find(r=>r.startsWith('assets/'+asset+'.'));
+    assert.ok(reference && sw.includes("'./"+reference+"'"),asset);
+    const offline=workerTest({cached,status:503});
+    assert.equal(await offline.request('https://example.test/Minha-pilha/'+reference),cached);
+  }
+  console.log('PASS local library and reader fall back to cached assets when offline');
   console.log('PASS viewed covers work from cache and failed responses never replace valid cached assets');
 })().catch(error=>{console.error(error);process.exitCode=1;});

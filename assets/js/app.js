@@ -601,22 +601,15 @@
     return index >= 0 && !isRead(entries[index].key) ? entries[index] : entries.slice(index + 1).find(entry => !isRead(entry.key)) || unread[0];
   }
   function showView(view, scroll = true) {
-    const shelf = view === 'shelf';
-    const home = view === 'home';
-    const diary = view === 'diary';
-    if ($('#readingPanel')) $('#readingPanel').hidden = !diary;
-    $('#readingViewBtn')?.classList.toggle('active', diary);
-    $('#readingViewBtn')?.setAttribute('aria-pressed', String(diary));
-    $('#libraryPanel').hidden = shelf || home || diary;
-    $('#shelfPanel').hidden = !shelf;
-    if ($('#homePanel')) $('#homePanel').hidden = !home;
-    $('#homeViewBtn')?.classList.toggle('active', home);
-    $('#homeViewBtn')?.setAttribute('aria-pressed', String(home));
-    $('#libraryViewBtn').classList.toggle('active', !shelf && !home && !diary);
-    $('#shelfViewBtn').classList.toggle('active', shelf);
-    $('#libraryViewBtn').setAttribute('aria-pressed', String(!shelf && !home && !diary));
-    $('#shelfViewBtn').setAttribute('aria-pressed', String(shelf));
-    const heading = diary ? '#readingTitle' : home ? '#homeTitle' : shelf ? '#currentTitle' : '#libraryTitle';
+    const views = {home:'home', library:'library', shelf:'shelf', files:'files', diary:'reading'};
+    for (const [name, prefix] of Object.entries(views)) {
+      const panel = $('#'+prefix+'Panel'), button = $('#'+prefix+'ViewBtn');
+      if (panel) panel.hidden = view!==name;
+      button?.classList.toggle('active', view===name);
+      button?.setAttribute('aria-pressed', String(view===name));
+    }
+    if (view==='files') window.PilhaFiles?.show();
+    const heading = view==='shelf' ? '#currentTitle' : '#'+views[view]+'Title';
     $('.skip-link').setAttribute('href', heading);
     $(heading)?.setAttribute('tabindex', '-1');
     if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -643,6 +636,7 @@
     if (event.key === '/' && !event.ctrlKey && !event.metaKey && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) && !document.querySelector('dialog[open]')) {
       event.preventDefault();
       if ($('#homePanel') && !$('#homePanel').hidden) $('#homeSearch').focus();
+      else if ($('#filesPanel') && !$('#filesPanel').hidden) $('#filesSearch').focus();
       else { showView('library', false); $('#searchInput').focus(); }
     }
   });
@@ -794,6 +788,7 @@
       window.PilhaReader?.reset();
       accountMemory.set(accountId, this.getProgress());
       accountId = uid || null;
+      window.PilhaFiles?.changeAccount();
       KEY = uid ? `minha-pilha-account:${uid}` : 'minha-pilha-v1';
       AUTO_BACKUP_KEY = `${KEY}-auto-backup`;
       if ($('#noteDialog').open) $('#noteDialog').close();

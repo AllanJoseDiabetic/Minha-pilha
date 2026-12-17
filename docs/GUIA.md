@@ -6,6 +6,16 @@ Versão atualizada da biblioteca pessoal de quadrinhos, pronta para abrir no nav
 
 Extraia o ZIP e abra **index.html**. Mantenha os arquivos juntos na mesma pasta. A prévia aberta no Codex funciona enquanto o servidor local estiver ativo; o pacote funciona independentemente dessa prévia.
 
+## Meus arquivos
+
+1. Abra **Meus arquivos** (**Arquivos** no celular). Use **Escolher pasta** e selecione uma pasta dedicada às HQs, por exemplo, `Quadrinhos`. O navegador pode bloquear pastas de sistema ou a raiz de Downloads. Também é possível usar **Selecionar vários CBZ**.
+2. O site procura CBZ nas subpastas, identifica os arquivos pelo conteúdo e gera capas a partir da primeira página. A busca inclui nomes de pastas e arquivos. **Mais recentes** usa a data de modificação no aparelho. **Por pasta** agrupa os volumes na ordem dos nomes.
+3. Toque numa capa para escolher o vínculo ou ler sem vincular. **Continue lendo** retoma a página já salva. Ao concluir, o leitor oferece o próximo arquivo válido da mesma pasta em ordem numérica de nome, mesmo com outro filtro ativo. Para garantir a ordem, use nomes como `Batman 01.cbz` e `Batman 02.cbz`.
+4. Use **Atualizar** depois de baixar ou mover volumes. Se o navegador oferecer acesso contínuo, o site guarda uma referência de leitura à última pasta neste aparelho, separada por conta. Ao voltar à seção, autorize novamente se aparecer **Reconectar pasta**. Em navegadores com seleção temporária, escolha novamente a pasta ou os arquivos. Uma nova seleção substitui a anterior.
+5. **Desconectar** remove a pasta da biblioteca local e preserva os arquivos e marcadores. Para revogar também a permissão concedida ao site, use as configurações do navegador.
+
+Os CBZ, as capas e os caminhos das pastas ficam no aparelho e não entram no backup nem no Firebase. Para continuar em outro dispositivo, aguarde a sincronização na mesma conta e selecione a pasta com os mesmos arquivos. Para usar offline, carregue o site e sincronize a conta antes de ficar sem internet. Mantenha os CBZ disponíveis localmente.
+
 ## Leitor de CBZ
 
 1. Para sincronizar entre aparelhos, entre na sua conta. Abra **Abrir CBZ** no topo ou **Ler CBZ** numa história. O ícone de livro ao lado de um número vincula apenas aquela edição.

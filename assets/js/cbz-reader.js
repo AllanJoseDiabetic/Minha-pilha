@@ -14,6 +14,7 @@
         <p id="cbzOrigin"></p>
         <button id="cbzDrop">${icon('upload')}<strong>Escolher arquivo CBZ</strong><span>ou arraste o arquivo para cá</span></button>
         <input type="file" accept=".cbz" hidden id="cbzFile">
+        <button id="cbzLibrary">${icon('folder')} Abrir Meus arquivos</button>
         <div id="cbzResume" hidden><p class="cbz-caption">Continue lendo</p><button id="cbzRecent"></button></div>
       </div>
       <div id="cbzLink" hidden>
@@ -51,13 +52,14 @@
     <section id="cbzFinished" hidden>
       <span>${icon('done')}</span><h2>Leitura concluída</h2><strong id="cbzFinishedTitle"></strong>
       <p id="cbzReport"></p>
+      <button id="cbzFollowing" hidden>${icon('book')}<span>Próximo na pasta<strong></strong></span>${icon('next')}</button>
       <div class="cbz-actions"><button id="cbzViewList">Ver na lista</button><button id="cbzAnother">Abrir outro CBZ</button><button id="cbzBack">Fechar</button></div>
     </section>`;
   document.body.append(dialog);
 
   let book, origin, selected, choices, page = 1, generation = 0, controller, imageUrl;
   let owner, fit = 'page', zoom = 1, loading = false, recent, ready = false;
-  let lastFile = null;
+  let lastFile = null, localItem = null;
   const stage = $('#cbzStage'), fileInput = $('#cbzFile');
   const message = text => { $('#cbzMessage').textContent = text; };
   const heading = choice => choice.issue ? choice.label : choice.title;
@@ -92,6 +94,10 @@
     releaseImage();
     book?.close();
     book = origin = selected = choices = null;
+    localItem = null;
+    $('#cbzFollowing').hidden = true;
+    $('#cbzFollowing').onclick = null;
+    $('#cbzFollowing strong').textContent = '';
     fileInput.value = $('#cbzQuery').value = '';
     for (const id of ['cbzResults','cbzName','cbzHeading','cbzTarget','cbzOrigin','cbzRecent','cbzFinishedTitle']) $('#'+id).replaceChildren();
     if (dialog.open) dialog.close();
@@ -108,6 +114,7 @@
       if (recent) last.querySelector('span').textContent = (resolve(recent.key,recent.issue)?.label || 'CBZ')+' · pág. '+recent.page+' de '+recent.total;
       else last.querySelector('span').textContent = '';
     }
+    window.PilhaFiles?.refresh();
   }
   function choose(target=null) {
     reset();
@@ -153,7 +160,7 @@
     else search();
     message('');
   }
-  async function load(file) {
+  async function load(file,item=null) {
     if (!file || owner!==account()) return;
     const token = ++generation;
     $('#cbzDrop').disabled = true;
@@ -162,6 +169,7 @@
       const archive = await model.open(file);
       if (token!==generation || owner!==account()) return archive.close();
       book = archive;
+      localItem = item;
       book.file = file;
       book.title = model.titleFromFile(file.name) || file.name;
       const saved = model.bookmark(book.id,app.reader.points()[book.id]);
@@ -173,7 +181,9 @@
       $('#cbzChoose').hidden = true;
       $('#cbzLink').hidden = false;
       $('#cbzQuery').value = book.title;
-      link(origin || (saved && resolve(saved.key,saved.issue)));
+      const previous = saved && resolve(saved.key,saved.issue);
+      if (item && resume && (!saved.key || previous)) return start(previous);
+      link(origin || previous);
       if (saved?.key && !origin && !selected) message('O vínculo anterior não está disponível. Escolha novamente.');
       if (selected) $('#cbzStart').focus();
     } catch (error) {
@@ -243,7 +253,7 @@
       ready = true;
       try {
         const saved = store();
-        lastFile = {owner,id:book.id,file:book.file};
+        lastFile = {owner,id:book.id,file:book.file,item:localItem};
         $('#cbzStatus').textContent = saved ? (selected ? 'Vinculado · '+selected.orderTitle : 'Sem vínculo · página marcada') : 'Falha ao salvar a página neste aparelho.';
       } catch(error) { $('#cbzStatus').textContent = error.message; }
     } catch {
@@ -278,9 +288,15 @@
         'Marcada como lida na sua pilha.'+(owner?' A conta sincroniza quando houver conexão.':' Salva neste navegador.');
       $('#cbzViewList').hidden = !selected;
       $('#cbzFinishedTitle').textContent = $('#cbzHeading').textContent;
+      const following = localItem && window.PilhaFiles?.following(localItem);
+      if (following) {
+        $('#cbzFollowing strong').textContent = following.title;
+        $('#cbzFollowing').hidden = false;
+        $('#cbzFollowing').onclick = () => openLocal(following);
+      }
       releaseImage();
       screen('Finished');
-      $('#cbzBack').focus();
+      $(following?'#cbzFollowing':'#cbzBack').focus();
       refresh();
     } catch(error) { $('#cbzError').textContent = error.message; }
   }
@@ -289,16 +305,24 @@
   dialog.oncancel = event => { event.preventDefault(); close(); };
   for (const id of ['cbzClose','cbzExit','cbzBack']) $('#'+id).onclick = close;
   function canResume() {
-    return lastFile && lastFile.owner===account() && lastFile.id===recent?.id;
+    return lastFile && lastFile.owner===account() && lastFile.id===recent?.id ||
+      recent && window.PilhaFiles?.find(recent.id);
   }
   function resume() {
     if (!canResume()) return fileInput.click();
+    const item = window.PilhaFiles?.find(recent.id) || lastFile?.item;
+    if (item) return load(item.file,item);
     const expected = recent;
     load(lastFile.file).then(()=>{
       if (book?.id===expected.id && !$('#cbzLink').hidden && page===expected.page &&
           (selected?.key||'')===expected.key && (selected?.issue||'')===expected.issue) start(selected);
     });
   }
+  function openLocal(item) {
+    choose();
+    load(item.file,item);
+  }
+  $('#cbzLibrary').onclick = () => { close(); app.showView('files'); };
   $('#cbzDrop').onclick = () => fileInput.click();
   $('#cbzRecent').onclick = resume;
   fileInput.onchange = () => { load(fileInput.files[0]); fileInput.value = ''; };
@@ -386,6 +410,9 @@
   });
   $('#openCbz').onclick = () => choose();
   $('#lastCbz').onclick = () => { choose(); resume(); };
-  window.PilhaReader = {reset(){ lastFile = null; reset(); },refresh};
+  window.PilhaReader = {
+    reset(){ lastFile = null; reset(); },refresh,openLocal,
+    releaseLocal(){ if (lastFile?.item) lastFile = null; }
+  };
   refresh();
 })();
