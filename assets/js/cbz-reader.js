@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const app = window.PilhaApp, model = window.PilhaCBZ, icon = window.pilhaIcon;
+  const parts=model.parts;
   const $ = s => document.querySelector(s);
   const account = () => app.personal.account();
   const dialog = document.createElement('dialog');
@@ -12,15 +13,15 @@
       <header><h2>Leitor de CBZ</h2>${tool('cbzClose','close','Fechar')}</header>
       <div id="cbzChoose">
         <p id="cbzOrigin"></p>
-        <button id="cbzDrop">${icon('upload')}<strong>Escolher arquivo CBZ</strong><span>ou arraste o arquivo para cá</span></button>
-        <input type="file" accept=".cbz" hidden id="cbzFile">
+        <button id="cbzDrop">${icon('upload')}<strong>Escolher arquivo CBZ</strong><span>Você pode selecionar ou arrastar todas as partes de uma vez.</span></button>
+        <input type="file" accept=".cbz" hidden multiple id="cbzFile">
         <button id="cbzLibrary">${icon('folder')} Abrir Meus arquivos</button>
         <div id="cbzResume" hidden><p class="cbz-caption">Continue lendo</p><button id="cbzRecent"></button></div>
       </div>
       <div id="cbzLink" hidden>
         <div class="cbz-file"><span>${icon('file')}</span><div><strong id="cbzName"></strong><small id="cbzSize"></small></div><button id="cbzChange">Trocar</button></div>
         <h3>Vincular à minha pilha</h3>
-        <p>Ao avançar depois da última página, a leitura selecionada será marcada como lida nas listas vinculadas.</p>
+        <p id="cbzLinkHint"></p>
         <div id="cbzSelection" hidden><div id="cbzTarget"></div><button id="cbzEdit">Alterar</button></div>
         <div id="cbzSearchArea">
           <label class="search">${icon('search')}<input type="search" id="cbzQuery" maxlength="190" aria-label="Buscar história ou edição" placeholder="Buscar por título ou número da edição"></label>
@@ -50,6 +51,18 @@
         <button id="cbzNext" aria-label="Próxima página"></button>
       </footer>
     </section>
+    <section id="cbzParts" hidden>
+      <header><strong>${icon('book')} Leitura em partes</strong>${tool('cbzPartsClose','close','Fechar leitor de partes')}</header>
+      <p id="cbzPartsTitle"></p>
+      <h2 id="cbzPartsHeading"></h2>
+      <p id="cbzPartsMessage" role="status"></p>
+      <div id="cbzPartsOptions"></div>
+      <div class="cbz-actions">
+        <button id="cbzPartsFind">${icon('folder')} Localizar parte</button>
+        <input type="file" accept=".cbz" multiple hidden id="cbzPartsInput">
+        <button id="cbzPartsBack">Voltar à leitura</button>
+      </div>
+    </section>
     <section id="cbzFinished" hidden>
       <span>${icon('done')}</span><h2>Leitura concluída</h2><strong id="cbzFinishedTitle"></strong>
       <p id="cbzReport"></p>
@@ -61,6 +74,7 @@
   let book, origin, selected, choices, page = 1, generation = 0, controller, imageUrl;
   let owner, fit = 'page', zoom = 1, loading = false, recent, ready = false;
   let lastFile = null, localItem = null, canon = null;
+  let sequence = [], currentPart = null, partPlan = null, picking = null;
   const stage = $('#cbzStage'), fileInput = $('#cbzFile');
   const message = text => { $('#cbzMessage').textContent = text; };
   const heading = choice => choice.issue ? choice.label : choice.title;
@@ -78,7 +92,7 @@
     el.replaceChildren(title,detail);
   }
   function screen(view) {
-    for (const id of ['Setup','Viewer','Finished']) $('#cbz'+id).hidden = id!==view;
+    for (const id of ['Setup','Viewer','Parts','Finished']) $('#cbz'+id).hidden = id!==view;
     dialog.classList.toggle('viewing',view==='Viewer');
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
@@ -96,6 +110,11 @@
     book?.close();
     book = origin = selected = choices = null;
     localItem = null;
+    sequence = [];
+    currentPart = partPlan = picking = null;
+    loading=ready=false;
+    $('#cbzPartsInput').value='';
+    for (const id of ['Title','Heading','Message','Options']) $('#cbzParts'+id).replaceChildren();
     canon = null;
     $('#cbzCanonGuide').hidden = true;
     $('#cbzRelink').hidden = false;
@@ -116,7 +135,7 @@
     const last = $('#lastCbz');
     if (last) {
       last.hidden = !recent;
-      if (recent) last.querySelector('span').textContent = (resolve(recent.key,recent.issue)?.label || 'CBZ')+' · pág. '+recent.page+' de '+recent.total;
+      if (recent) last.querySelector('span').textContent = (resolve(recent.key,recent.issue)?.label || 'CBZ')+(recent.part?' · '+parts.label(recent.part):'')+' · pág. '+recent.page+' de '+recent.total;
       else last.querySelector('span').textContent = '';
     }
     window.PilhaFiles?.refresh();
@@ -135,7 +154,7 @@
     $('#cbzResume').hidden = !recent || !!target;
     if (recent) {
       const previous = resolve(recent.key,recent.issue);
-      $('#cbzRecent').textContent = (previous ? heading(previous) : 'Arquivo sem vínculo')+' · pág. '+recent.page+' de '+recent.total+
+      $('#cbzRecent').textContent = (previous ? heading(previous) : 'Arquivo sem vínculo')+(recent.part?' · '+parts.label(recent.part):'')+' · pág. '+recent.page+' de '+recent.total+
         (canResume() ? '' : ' — selecionar o mesmo CBZ');
     }
     message('');
@@ -166,7 +185,28 @@
     else search();
     message('');
   }
-  async function load(file,item=null,guide=null) {
+  async function loadFiles(files) {
+    if (!files.length || owner!==account()) return;
+    if (files.length===1) return load(files[0]);
+    const token=++generation;
+    $('#cbzDrop').disabled=true;
+    message('Conferindo as partes…');
+    try {
+      const batch=await window.PilhaLocalFiles.partsFromInput(files,()=>token===generation && owner===account());
+      if (!batch) return;
+      const points=app.reader.points();
+      const accept=b=>!origin || (b.key===origin.key && b.issue===origin.issue);
+      const options=parts.candidates(batch,points,accept,model.bookmark);
+      if (options.length!==1) throw Error('Há versões diferentes da mesma parte. Selecione uma cópia de cada parte.');
+      const first=options[0];
+      return load(first.file,first,null,batch);
+    } catch (e) {
+      if (token!==generation) return;
+      message(e.message);
+      $('#cbzDrop').disabled=false;
+    }
+  }
+  async function load(file,item=null,guide=null,batch=null,continuing=false) {
     if (!file || owner!==account()) return;
     const token = ++generation;
     $('#cbzDrop').disabled = true;
@@ -174,36 +214,61 @@
     try {
       const archive = await model.open(file);
       if (token!==generation || owner!==account()) return archive.close();
+      try {
+        if ((item?.id && item.id!==archive.id) || (guide && (guide.id!==archive.id || !guide.valid())))
+          throw Error('A lista ou o arquivo mudou. Atualize a pasta e reabra o roteiro.');
+        if (continuing) {
+          updatePlan();
+          if (!partPlan.options?.some(i=>i.id===item.id)) throw Error('A sequência mudou. Confira as partes novamente.');
+          if (partPlan.want>currentPart.n && !store(false,true)) throw Error('Não foi possível salvar o fim desta parte.');
+          origin=selected;
+          releaseImage();
+          book.close();
+        }
+      } catch(e) { archive.close(); throw e; }
       book = archive;
-      if (guide && (guide.id!==book.id || !guide.valid())) {
-        book.close(); book=null;
-        throw Error('A lista ou o arquivo mudou. Atualize a pasta e reabra o roteiro.');
+      picking=null;
+      currentPart = parts.parse(file.name);
+      if (currentPart && !batch && !item?.path) {
+        const found=window.PilhaFiles?.find(book.id);
+        item=found?.name===file.name ? found : {file,name:file.name,id:book.id,total:book.total,part:currentPart};
       }
       localItem = item;
+      sequence = currentPart ? (batch || window.PilhaFiles.siblings(item)) : [];
       book.file = file;
       book.title = model.titleFromFile(file.name) || file.name;
       const saved = model.bookmark(book.id,app.reader.points()[book.id]);
       const resume = saved?.total===book.total && !saved.done;
       page = resume ? saved.page : 1;
-      fit = 'page'; zoom = 1;
+      if (!continuing) { fit = 'page'; zoom = 1; }
       $('#cbzName').textContent = file.name;
       $('#cbzSize').textContent = book.total+' páginas'+(resume?' · parou na pág. '+page:'');
+      if (currentPart) $('#cbzSize').textContent=parts.label(currentPart)+' · '+$('#cbzSize').textContent;
+      $('#cbzLinkHint').textContent=currentPart ?
+        'O vínculo vale para todas as partes deste CBZ. A leitura será marcada só ao concluir a última parte.' :
+        'Ao avançar depois da última página, a leitura selecionada será marcada como lida nas listas vinculadas.';
       $('#cbzChoose').hidden = true;
       $('#cbzLink').hidden = false;
       $('#cbzQuery').value = book.title;
-      if (guide) {
+      if (guide || continuing) {
         canon = guide;
-        $('#cbzCanonGuide').hidden = false;
-        $('#cbzRelink').hidden = true;
+        $('#cbzCanonGuide').hidden = !guide;
+        $('#cbzRelink').hidden = !!guide;
         return start(origin);
       }
       const previous = saved && resolve(saved.key,saved.issue);
-      if (item && resume && (!saved.key || previous)) return start(previous);
+      if (item && resume && (!saved.key || previous) &&
+          (!origin || (origin.key===saved.key && origin.issue===saved.issue))) return start(previous);
       link(origin || previous);
       if (saved?.key && !origin && !selected) message('O vínculo anterior não está disponível. Escolha novamente.');
       if (selected) $('#cbzStart').focus();
     } catch (error) {
       if (token===generation) {
+        if (continuing) {
+          loading=false;
+          partScreen('Não foi possível abrir a parte. '+error.message);
+          return;
+        }
         if (guide) { reset(); guide.review(error.message); return; }
         if (lastFile?.file===file) lastFile = null;
         $('#cbzDrop').disabled = false;
@@ -211,13 +276,19 @@
       }
     }
   }
-  function store(finish=false) {
+  function store(finish=false,partDone=false,confirmed=false) {
     if (canon && !canon.valid()) throw Error('A lista mudou. Reabra a Leitura Canon.');
     if (selected) {
       const live = resolve(selected.key,selected.issue);
       if (!live || live.title!==selected.title || live.label!==selected.label) throw Error('A lista mudou. Revise o vínculo.');
     }
-    return app.reader.store(owner,book.id,{page,total:book.total,key:selected?.key||'',issue:selected?.issue||'',at:Date.now(),done:finish},finish);
+    const point={page,total:book.total,key:selected?.key||'',issue:selected?.issue||'',at:Date.now(),done:finish||partDone};
+    if (partPlan) {
+      if (finish && partPlan.kind!=='finish' && !(confirmed && partPlan.kind==='confirm'))
+        throw Error('Ainda há partes pendentes.');
+      point.part=partPlan.meta;
+    }
+    return app.reader.store(owner,book.id,point,finish);
   }
   function size() {
     const image = $('#cbzCanvas img');
@@ -241,9 +312,11 @@
     $('#cbzPrev').disabled = page===1;
     $('#cbzNext').disabled = last && !ready;
     $('#cbzNext').classList.toggle('last',last);
-    $('#cbzNext').innerHTML = last ? (canon?'Concluir e seguir ':'Concluir ')+icon('done') : icon('next');
-    if (canon) $('#cbzNext').title = last?'Concluir e seguir o roteiro':'Próxima página';
-    $('#cbzNext').setAttribute('aria-label',last?(canon?'Concluir e seguir':'Concluir leitura'):'Próxima página');
+    const more=!!partPlan && partPlan.kind!=='finish';
+    const action=more ? (partPlan.kind==='next'?'Próxima parte':'Fim da parte') : canon?'Concluir e seguir':'Concluir';
+    $('#cbzNext').innerHTML = last ? action+' '+icon(more?'next':'done') : icon('next');
+    $('#cbzNext').title=last?action:'Próxima página';
+    $('#cbzNext').setAttribute('aria-label',last?(action==='Concluir'?'Concluir leitura':action):'Próxima página');
   }
   async function show(number) {
     if (!book || !Number.isInteger(number) || number<1 || number>book.total) return;
@@ -272,7 +345,7 @@
       ready = true;
       try {
         const saved = store();
-        lastFile = {owner,id:book.id,file:book.file,item:localItem};
+        lastFile = {owner,id:book.id,file:book.file,item:localItem,batch:sequence};
         $('#cbzStatus').textContent = saved ? (canon ? canon.caption : selected ? 'Vinculado · '+selected.orderTitle : 'Sem vínculo · página marcada') : 'Falha ao salvar a página neste aparelho.';
       } catch(error) { $('#cbzStatus').textContent = error.message; }
     } catch {
@@ -284,9 +357,101 @@
       if (token===generation) { loading = false; controls(); }
     }
   }
+  function updatePlan() {
+    partPlan=currentPart ? parts.plan(sequence,localItem,app.reader.points(),selected,model.bookmark) : null;
+  }
+  function reportError(text) {
+    $($('#cbzParts').hidden?'#cbzError':'#cbzPartsMessage').textContent=text;
+  }
+  function continuePart(item) {
+    if (loading || !ready || !book || owner!==account() || page!==book.total) return;
+    loading=true;
+    $('#cbzNext').disabled=true;
+    $('#cbzPartsOptions').replaceChildren();
+    reportError('Abrindo a parte '+parts.parse(item.name).n+'…');
+    load(item.file,item,canon && {...canon,id:item.id},sequence,true);
+  }
+  function partScreen(error='') {
+    const {kind,want,options=[]}=partPlan;
+    const earlier=want<currentPart.n;
+    const box=$('#cbzPartsOptions');
+    box.replaceChildren();
+    $('#cbzPartsTitle').textContent=$('#cbzHeading').textContent;
+    $('#cbzPartsHeading').textContent=kind==='confirm'?'Esta é a última parte?':
+      kind==='conflict'?'Confira a numeração':earlier?'Falta concluir a parte '+want:
+      options.length?'Abrir parte '+want:'Falta a parte '+want;
+    $('#cbzPartsMessage').textContent=error || (kind==='confirm'?
+      'O nome do arquivo não informa o total. Se houver mais uma parte, localize o arquivo para continuar.':
+      kind==='conflict'?'Há totais incompatíveis ou arquivos iguais com números diferentes. Revise a seleção e reabra a leitura.':
+      earlier?'Leia as partes anteriores com o mesmo vínculo antes de concluir.':
+      options.length?'Confira a cópia correta antes de continuar.':
+      'A história continua em aberto. Selecione o próximo CBZ com o mesmo título e o número da parte.');
+    $('#cbzPartsFind').hidden=kind==='conflict';
+    $('#cbzPartsFind').disabled=false;
+    if (want) $('#cbzPartsFind').lastChild.textContent=' Localizar parte '+want;
+    function action(title,fn) {
+      const b=document.createElement('button');
+      b.textContent=title;
+      b.onclick=fn;
+      box.append(b);
+    }
+    if (kind==='confirm') {
+      action(selected?(canon?'Sim, concluir e seguir':'Sim, concluir leitura'):'Sim, terminar sem vincular',()=>{
+        if (loading || !ready || !book || page!==book.total) return;
+        updatePlan();
+        if (partPlan.kind!=='confirm') return partScreen();
+        finish(true);
+      });
+    }
+    for (const item of options) {
+      const b=model.bookmark(item.id,app.reader.points()[item.id]);
+      const conflict=b?.key && (b.key!==selected?.key || b.issue!==selected?.issue);
+      action((conflict?'Substituir vínculo · ':'Abrir · ')+(item.path||item.name),()=>continuePart(item));
+    }
+    screen('Parts');
+    $('#cbzPartsClose').focus({preventScroll:true});
+  }
+  $('#cbzPartsBack').onclick=()=>{
+    if (loading) return;
+    picking=null;
+    screen('Viewer');
+    controls(); size(); stage.focus();
+    $('#cbzError').textContent='';
+  };
+  const partInput=$('#cbzPartsInput');
+  $('#cbzPartsFind').onclick=()=>{
+    if (loading) return;
+    picking=generation;
+    partInput.click();
+  };
+  partInput.onchange=async()=>{
+    const token=picking, files=[...partInput.files];
+    partInput.value='';
+    const live=()=>token===generation && token===picking && owner===account() && !$('#cbzParts').hidden;
+    if (!files.length || !live()) return;
+    $('#cbzPartsFind').disabled=true;
+    reportError('Conferindo as partes…');
+    try {
+      const batch=await window.PilhaLocalFiles.partsFromInput(files,live);
+      if (!batch || !live()) return;
+      if (!batch.some(i=>i.part.key===currentPart.key && i.part.n===partPlan.want))
+        throw Error('Selecione a parte '+partPlan.want+' do mesmo título e volume.');
+      const additions=batch.filter(i=>i.part.n!==currentPart.n);
+      const combined=[...sequence,...additions];
+      const plan=parts.plan(combined,localItem,app.reader.points(),selected,model.bookmark);
+      if (plan.kind==='conflict') throw Error('As partes selecionadas têm numeração incompatível ou conteúdo repetido.');
+      sequence=combined;
+      canon?.remember(sequence);
+      partPlan=plan;
+      if (plan.kind==='next') continuePart(plan.options[0]);
+      else partScreen();
+    } catch(e) { if (live()) reportError(e.message); }
+    finally { if (live()) $('#cbzPartsFind').disabled=false; }
+  };
   function start(choice) {
     selected = choice;
-    $('#cbzHeading').textContent = choice ? heading(choice) : book.title;
+    updatePlan();
+    $('#cbzHeading').textContent = (partPlan?parts.label(partPlan.meta)+' · ':'')+(choice ? heading(choice) : book.title);
     $('#cbzStatus').textContent = '';
     $('#cbzRelink').setAttribute('aria-pressed',String(!!choice));
     choices = null;
@@ -300,7 +465,17 @@
     if (page<book.total) return show(page+1);
     if (!ready) return;
     try {
-      const saved = store(true);
+      if (currentPart) {
+        updatePlan();
+        if (partPlan.kind==='next') return continuePart(partPlan.options[0]);
+        if (partPlan.kind!=='finish') return partScreen();
+      }
+      finish();
+    } catch(error) { $('#cbzError').textContent = error.message; }
+  }
+  function finish(confirmed=false) {
+    try {
+      const saved = store(true,false,confirmed);
       lastFile = null;
       if (canon && saved) {
         const guide = canon;
@@ -324,12 +499,12 @@
       screen('Finished');
       $(following?'#cbzFollowing':'#cbzBack').focus();
       refresh();
-    } catch(error) { $('#cbzError').textContent = error.message; }
+    } catch(error) { reportError(error.message); }
   }
 
   const close = () => { reset(); refresh(); };
   dialog.oncancel = event => { event.preventDefault(); close(); };
-  for (const id of ['cbzClose','cbzExit','cbzBack']) $('#'+id).onclick = close;
+  for (const id of ['cbzClose','cbzExit','cbzBack','cbzPartsClose']) $('#'+id).onclick = close;
   function canResume() {
     return lastFile && lastFile.owner===account() && lastFile.id===recent?.id ||
       recent && window.PilhaFiles?.find(recent.id);
@@ -337,7 +512,7 @@
   function resume() {
     if (!canResume()) return fileInput.click();
     const item = window.PilhaFiles?.find(recent.id) || lastFile?.item;
-    if (item) return load(item.file,item);
+    if (item) return load(item.file,item,null,item===lastFile?.item && lastFile.batch.length ? lastFile.batch : null);
     const expected = recent;
     load(lastFile.file).then(()=>{
       if (book?.id===expected.id && !$('#cbzLink').hidden && page===expected.page &&
@@ -356,14 +531,14 @@
   };
   $('#cbzDrop').onclick = () => fileInput.click();
   $('#cbzRecent').onclick = resume;
-  fileInput.onchange = () => { load(fileInput.files[0]); fileInput.value = ''; };
+  fileInput.onchange = () => { loadFiles([...fileInput.files]); fileInput.value = ''; };
   $('#cbzChange').onclick = () => choose(origin);
   $('#cbzAnother').onclick = () => choose();
   $('#cbzDrop').ondragover = event => { event.preventDefault(); event.currentTarget.classList.add('over'); };
   $('#cbzDrop').ondragleave = event => event.currentTarget.classList.remove('over');
   $('#cbzDrop').ondrop = event => {
     event.preventDefault(); event.currentTarget.classList.remove('over');
-    load(event.dataTransfer.files[0]);
+    loadFiles([...event.dataTransfer.files]);
   };
   $('#cbzStart').onclick = () => start(selected);
   $('#cbzUnlinked').onclick = () => start(null);
@@ -447,7 +622,7 @@
       const choice=resolve(guide.key,guide.issue);
       if (!choice) return guide.review('O vínculo mudou. Reabra o roteiro.');
       choose(choice);
-      return load(item.file,item,guide);
+      return load(item.file,item,guide,guide.batch);
     },
     releaseLocal(){ if (lastFile?.item) lastFile = null; }
   };

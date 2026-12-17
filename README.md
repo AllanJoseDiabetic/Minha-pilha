@@ -1,5 +1,7 @@
 # Minha Pilha
 
+**CBZ em partes** funciona na Leitura Canon e na leitura livre. O leitor abre a próxima parte na ordem numérica, guarda a página de cada arquivo e só marca a edição ou o encadernado ao concluir a última parte. [Como ler CBZ em partes](docs/GUIA.md#cbz-em-partes).
+
 **Leitura Canon** abre os CBZ na ordem de cada lista, pula o que já foi lido e lembra onde você parou. Funciona nas 109 listas do catálogo e nas listas pessoais. [Como usar a Leitura Canon](docs/GUIA.md#leitura-canon).
 
 **Meus arquivos** reúne os CBZ de uma pasta e suas subpastas, com capas, busca, progresso e próximo volume. A leitura é local. Em navegadores compatíveis, a pasta pode ser reconectada ao voltar. [Como escolher uma pasta](docs/GUIA.md#meus-arquivos).
@@ -62,6 +64,7 @@ Mover arquivos do site não muda as chaves do armazenamento local nem o endereç
 
 ## Versões preservadas
 
+- Antes dos CBZ em partes, tag [`backup/pre-cbz-partes-9084a9d`](https://github.com/AllanJoseDiabetic/Minha-pilha/tree/backup/pre-cbz-partes-9084a9d).
 - Antes da Leitura Canon, tag [`backup/pre-leitura-canon-b446983`](https://github.com/AllanJoseDiabetic/Minha-pilha/tree/backup/pre-leitura-canon-b446983).
 - Antes de Meus arquivos: tag `backup/pre-meus-arquivos-967eb56`.
 - Antes do leitor de CBZ e da nova página inicial: tag `backup/pre-leitor-cbz-51a384d`.

@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
   const zip = typeof module === 'object' ? require('../vendor/zip/zip.min.js') : root.zip;
+  const parts = typeof module === 'object' ? require('./cbz-parts.js') : root.PilhaCBZParts;
   const types = {jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp', avif:'image/avif', gif:'image/gif', bmp:'image/bmp'};
   const collator = new Intl.Collator('en', {numeric:true, sensitivity:'base'});
   const maxPage = 64 * 1024 * 1024;
@@ -64,7 +65,7 @@
   }
 
   function titleFromFile(name) {
-    return name.replace(/\.cbz$/i,'').replace(/_/g,' ')
+    return (parts.parse(name)?.stem || name.replace(/\.cbz$/i,'')).replace(/_/g,' ')
       .replace(/\s*\(\d{1,3}\)\s*$/,'')
       .replace(/\s*[\[(](?:digital|scan|batcave|web)[^\])]*[\])]/ig,' ')
       .replace(/\b(?:(?:the\s+)?(?:deluxe|absolute|expanded|special)\s+edition|tpb|hc|batcave(?:\.biz)?|digital)\b/ig,' ')
@@ -109,11 +110,12 @@
       if (!b || !Number.isInteger(b.page) || !Number.isInteger(b.total) ||
           b.page<1 || b.page>b.total || b.total>12000 || !Number.isSafeInteger(b.at) ||
           typeof b.key!=='string' || typeof b.issue!=='string' || typeof b.done!=='boolean') return null;
+      if (b.part!==undefined && !parts.valid(b.part)) return null;
       return b;
     } catch { return null; }
   }
 
-  const api = {open, titleFromFile, catalogue, find, bookmark};
+  const api = {open, titleFromFile, catalogue, find, bookmark, parts};
   if (typeof module === 'object') module.exports = api;
   else root.PilhaCBZ = api;
 })(typeof window === 'undefined' ? {} : window);

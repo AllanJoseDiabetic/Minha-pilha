@@ -178,7 +178,7 @@
     if (src) paint(cover,src);
     else { cover.book = item; observer.observe(cover); }
     const text = el('span','files-info');
-    const badge = point?.done ? 'Concluído' : point ? 'Pág. '+point.page+' de '+point.total :
+    const badge = point?.done ? (item.part?'Parte lida':'Concluído') : point ? 'Pág. '+point.page+' de '+point.total :
       item.total===1?'1 página':item.total+' páginas';
     text.append(el('strong','',item.title),el('small','',item.folder || source.rootName || 'Avulsos'));
     const status = el('span','files-status',badge);
@@ -455,6 +455,8 @@
     $('#files'+id).onclick = () => rail.scrollBy({left:direction*(rail.firstElementChild.offsetWidth+14),behavior:'smooth'});
   }
   window.PilhaFiles = {show,refresh,following:item=>model.following(items,item),
+    // Keep unreadable siblings in the sequence so a damaged final part cannot be mistaken for the end.
+    siblings:item=>window.PilhaCBZ.parts.family(item,source?.items?.includes(item)?source.items:[]),
     available:()=>busy?null:items.slice(),
     find:id=>items.find(item=>item.id===id),
     changeAccount(){ reset(); restoring=null; if (!panel.hidden) show(); }};

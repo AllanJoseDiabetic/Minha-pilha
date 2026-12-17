@@ -94,6 +94,28 @@ test('Canon reads a personal manga in list order, keeps its place after reorderi
   assert.equal(reader.points()[key],undefined);
   assert.equal(next().title,'Volume 3');
 });
+test('a multipart personal CBZ only completes its linked issue after the final part',()=>{
+  const c=bridge(),app=c.window.PilhaApp,list=fixture(),reader=app.reader;
+  c.window.PilhaCBZ=require('../assets/js/cbz-model.js');
+  c.window.PilhaCanonModel=require('../assets/js/canon-model.js');
+  Object.assign(c,{KEY:'test',storageWarning:false,save(){c.refreshIssueView();return true;},
+    renderNav(){},renderOrder(){},renderFeatured(){},updateStats(){},localStorage:{getItem:()=>'backup'}});
+  list.items[0].title='Berserk #7-8';
+  app.personal.save(list);
+  const step=reader.route(list.id)[0],key=step.row.key;
+  const first='cbz:'+'a'.repeat(64),second='cbz:'+'b'.repeat(64);
+  const point=n=>({key,issue:step.issue,page:3,total:3,at:n,done:true,part:{n,total:2,seen:2,first}});
+  const status=()=>app.issues.status(key);
+  assert.throws(()=>reader.store(null,second,point(2),true),/partes pendentes/);
+  assert.throws(()=>reader.store(null,first,point(1),true),/partes pendentes/);
+  assert.equal(reader.store(null,first,point(1)),true);
+  assert.equal(status().done,0);
+  assert.throws(()=>reader.store(null,second,{...point(2),issue:''},true),/partes pendentes/);
+  assert.equal(reader.store(null,second,point(2),true),true);
+  assert.equal(status().done,1);
+  assert.equal(status().read,false);
+  assert.equal(c.window.PilhaCanonModel.next(reader.route(list.id)).title,'Berserk #8');
+});
 test('built-in catalogue cannot be edited or deleted through the personal bridge',()=>{
   const c=bridge(),app=c.window.PilhaApp,list=fixture();assert.throws(()=>app.personal.save({...list,id:'batman'}));assert.throws(()=>app.personal.remove('batman',null));assert.equal(c.orders.length,1);
 });

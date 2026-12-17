@@ -678,6 +678,9 @@
           throw Error('Esta edição mudou de lista ou foi removida. Escolha o vínculo novamente.');
         if (finish && row) {
           if (point.page !== point.total) throw Error('A leitura ainda não chegou ao fim.');
+          const cbz=window.PilhaCBZ;
+          if (point.part && !cbz.parts.canFinish(id,point,state.current,cbz.bookmark))
+            throw Error('Ainda há partes pendentes. Confira a sequência antes de concluir.');
           markRead([point.issue || point.key],true,{id,value});
           return !storageWarning;
         }

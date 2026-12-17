@@ -29,6 +29,16 @@ Os CBZ, as capas e os caminhos das pastas ficam no aparelho e não entram no bac
 
 **Continuar Canon** retoma o roteiro da lista. O ponto fica separado de **Marcar onde parei**. Com a mesma conta, a página e o roteiro sincronizam quando a conexão volta. Para retomar em outro aparelho, selecione os mesmos CBZ nele. **Ler CBZ** continua disponível para leitura livre.
 
+## CBZ em partes
+
+1. Guarde as partes na mesma pasta e abra a pasta em **Meus arquivos**. Também dá para selecionar os arquivos de uma mesma história juntos em **Abrir CBZ**, **Ler CBZ** ou **Localizar CBZ**. Cada parte deve ser um CBZ que abre sozinho.
+2. Mantenha o mesmo nome de série, ano, volume e edição. Por exemplo, use `Batgirl_Year_One_Deluxe_Edition_(Part_1).cbz` e `Batgirl_Year_One_Deluxe_Edition_(Part_2).cbz`. O leitor reconhece também `Parte 02 de 03`, `Part 2 of 3` e `Pt. II`. Números de edição e volumes continuam independentes.
+3. No Canon, escolha **Encadernado** se as partes juntas contêm a história inteira. Se todas formarem uma única edição, vincule só esse número. Na última página de cada arquivo, use **Próxima parte** ou avance mais uma vez. O vínculo continua valendo para os arquivos seguintes.
+4. Se faltar uma parte, use **Localizar parte** para selecioná-la. A história fica pendente. Se houver duas cópias diferentes da mesma parte, confira qual deseja abrir.
+5. Quando os nomes indicam o total, use **Concluir** ou **Concluir e seguir** na última parte. Sem o total, toque em **Fim da parte** e confirme se chegou ao fim ou localize a próxima parte. A parte 1 sozinha, sem total, pede a parte 2.
+
+O leitor guarda a parte e a página. Para retomar em outro dispositivo, sincronize a conta e selecione os mesmos arquivos nele. Os CBZ ficam no aparelho. O exemplo da Batgirl marca as nove edições juntas apenas ao concluir o encadernado.
+
 ## Leitor de CBZ
 
 1. Para sincronizar entre aparelhos, entre na sua conta. Abra **Abrir CBZ** no topo ou **Ler CBZ** numa história. O ícone de livro ao lado de um número vincula apenas aquela edição.

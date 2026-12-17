@@ -57,7 +57,7 @@
   }
 
   function description(item) {
-    const base=item.name.replace(/\.cbz$/i,'').replace(/_/g,' ').trim();
+    const base=(cbz.parts.parse(item.name)?.stem || item.name.replace(/\.cbz$/i,'')).replace(/_/g,' ').trim();
     // A trailing year usually identifies the publication, not the series.
     const title = base.replace(/\s*[\[(](?:digital|scan|web|batcave|empire|zone|of\s+\d+|[^\])]*-(?:empire|team-dcp|mephisto))[^\])]*[\])]/gi,' ')
       .replace(/\s+\((?:19|20)\d{2}(?:-\d{2})?\)\s*$/,'').trim();
@@ -78,10 +78,12 @@
     const group=step.part && row.groups.find(g=>g.issues.some(i=>i.id===step.issue));
     const series=group && clean(group.name);
     const options=[], seen=new Set();
-    for (const item of items) {
+    const linked=b=>b.key===row.key && (b.issue===step.issue || !b.issue);
+    for (const item of cbz.parts.candidates(items,points,linked,cbz.bookmark)) {
       if (!item.id || seen.has(item.id)) continue;
       const mark=cbz.bookmark(item.id,points[item.id]);
-      const saved=mark && mark.key===row.key && (mark.issue===step.issue || (!mark.issue && !mark.done));
+      const part=cbz.parts.parse(item.name);
+      const saved=mark && linked(mark) && (mark.issue===step.issue || !mark.done);
       const d=description(item);
       const single=group && d.series===series && d.number===step.part.number;
       const titleMatch=expected && (d.title===expected || d.raw===expected);
@@ -92,9 +94,9 @@
       // requires a choice even if the issue number is a perfect match.
       const conflict=!!mark?.key && !saved;
       const different=single && d.version && group.version && d.version!==group.version;
-      const certain=!!saved || (!conflict && !different && !whole && !step.extra &&
+      const certain=!!saved || (!conflict && !different && !whole && !step.extra && !(part?.n>1) &&
         (single || (!group && titleMatch)));
-      options.push({item,whole,saved:!!saved,conflict,different:!!different,certain,
+      options.push({item,part,whole,saved:!!saved,conflict,different:!!different,certain,
         page:saved && !mark.done ? mark.page : null,at:saved ? mark.at : 0});
     }
     options.sort((a,b)=>Number(b.saved)-Number(a.saved) || b.at-a.at ||

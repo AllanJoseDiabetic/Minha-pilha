@@ -11,8 +11,9 @@
   const accepts = path => /\.cbz$/i.test(path) && !path.split('/').some(ignored);
 
   function entry(file,path) {
-    const name = file.name, title = cbz.titleFromFile(name) || name;
-    return {file,name,path,title,folder:path.slice(0,Math.max(0,path.lastIndexOf('/'))),
+    const name = file.name, part=cbz.parts.parse(name);
+    const title = (cbz.titleFromFile(name) || name)+(part?' · '+cbz.parts.label(part):'');
+    return {file,name,path,title,part,folder:path.slice(0,Math.max(0,path.lastIndexOf('/'))),
       search:normalize(path+' '+title),modified:file.lastModified};
   }
 
@@ -61,6 +62,19 @@
         ? 'Arquivo indisponível. Atualize a pasta.' : error.message;
     }
   }
+  async function partsFromInput(files,live) {
+    const {items}=fromInput(files);
+    if (!items.length || items.length!==files.length || !items[0].part ||
+        cbz.parts.family(items[0],items).length!==items.length)
+      throw Error('Escolha as partes de um mesmo CBZ. Para títulos diferentes, use Meus arquivos.');
+    for (const item of items) {
+      await index(item);
+      if (!live()) return null;
+      if (item.error) throw Error(item.name+' · '+item.error);
+    }
+    if (cbz.parts.index(items).conflict) throw Error('Verifique os totais e se há partes com conteúdo repetido.');
+    return items;
+  }
   function progress(item,points) {
     const mark = item.id && cbz.bookmark(item.id,points[item.id]);
     return mark && mark.total===item.total ? mark : null;
@@ -86,12 +100,14 @@
     const pos = items.indexOf(item);
     if (pos<0) return null;
     for (let i=pos+1;i<items.length && items[i].folder===item.folder;i++) {
+      if (item.part && item.part.key===items[i].part?.key) continue;
+      if (items[i].part?.n>1) continue;
       if (!items[i].error && (!item.id || items[i].id!==item.id)) return items[i];
     }
     return null;
   }
 
-  const api = {fromInput,fromFolder,index,progress,select,following};
+  const api = {fromInput,fromFolder,index,partsFromInput,progress,select,following};
   if (typeof module==='object') module.exports=api;
   else root.PilhaLocalFiles=api;
 })(typeof window==='undefined'?{}:window);

@@ -65,7 +65,7 @@ function workerTest({cached=null,status=200}={}) {
   const b=workerTest();assert.equal(await b.request('https://example.test/Minha-pilha/assets/images/covers/test-hash.jpg'),b.response);assert.equal(b.stored.length,1);
   const c=workerTest({cached,status:404});assert.equal(await c.request('https://example.test/Minha-pilha/assets/js/app.js?v=16'),cached);assert.equal(c.stored.length,0);
   const d=workerTest({status:404});await d.request('https://example.test/Minha-pilha/assets/images/covers/missing.jpg');assert.equal(d.stored.length,0);
-  for (const asset of ['js/local-files','js/local-files-ui','js/cbz-reader','vendor/zip/zip.min','css/local-files','js/canon-ui','js/canon-model','css/canon']) {
+  for (const asset of ['js/local-files','js/local-files-ui','js/cbz-reader','js/cbz-parts','vendor/zip/zip.min','css/local-files','js/canon-ui','js/canon-model','css/canon']) {
     const reference=references.find(r=>r.startsWith('assets/'+asset+'.'));
     assert.ok(reference && sw.includes("'./"+reference+"'"),asset);
     const offline=workerTest({cached,status:503});

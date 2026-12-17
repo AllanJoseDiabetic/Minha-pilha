@@ -3,7 +3,12 @@ html:has(#cbzDialog[open]){overflow:hidden}
 #cbzDialog::backdrop{background:#060912cf;backdrop-filter:blur(6px)}
 #cbzDialog button,.read-cbz{display:inline-flex;justify-content:center;align-items:center;gap:7px;background:#222833;border:1px solid #3b424e;color:#e4e8f1;font-size:13px;font-weight:600;min-height:40px;padding:9px 12px;border-radius:9px}
 #cbzDialog button:hover,.row-actions .read-cbz:hover,.issue-leaf .read-cbz:hover{color:#ffdf7f;border-color:#988047;background:#2b2a25}
-#cbzSetup,#cbzFinished{padding:26px}
+#cbzSetup,#cbzFinished,#cbzParts{padding:26px}
+#cbzParts header strong{color:var(--yellow);margin-right:auto;display:flex;gap:8px;align-items:center;font-size:13px}
+#cbzParts h2{margin-top:6px;line-height:1.15}
+#cbzPartsOptions{display:grid;gap:10px;margin-top:18px}
+#cbzDialog #cbzPartsOptions button{color:#171819;background:var(--yellow);font-weight:700;overflow-wrap:anywhere;min-width:0}
+#cbzParts .cbz-actions button{flex:1 1 auto}
 #cbzDialog header{display:flex;align-items:center;gap:8px}
 #cbzDialog :where(h2,h3,p){margin:0}
 #cbzDialog h2{font-size:26px;letter-spacing:-.9px;margin-right:auto}
@@ -61,7 +66,7 @@ html:has(#cbzDialog[open]){overflow:hidden}
 .read-cbz .mp-icon{width:15px;height:15px}
 .issue-leaf .read-cbz{min-width:32px;background:transparent;border-color:transparent;color:#abb7c7}
 @media(max-width:650px){
- #cbzSetup,#cbzFinished{padding:18px}
+ #cbzSetup,#cbzFinished,#cbzParts{padding:18px}
  #cbzViewer header,#cbzViewer footer{padding-inline:8px;gap:5px}
  #cbzViewer header{flex-wrap:wrap;justify-content:center;padding-block:6px}
  #cbzViewer button{min-width:36px;min-height:36px}

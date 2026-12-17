@@ -33,7 +33,7 @@
       <div id="canonResults"></div>
       <div id="canonTools">
         <button id="canonFile">${icon('file')} Localizar CBZ</button>
-        <input type="file" id="canonInput" hidden accept=".cbz">
+        <input type="file" id="canonInput" hidden multiple accept=".cbz">
         <button id="canonFolder">${icon('folder')} Meus arquivos</button>
         <button id="canonRetry">${icon('refresh')} Tentar de novo</button>
         <a id="canonSearch" target="_blank" rel="noopener noreferrer">Pesquisar no Batcave via Google ↗</a>
@@ -44,7 +44,7 @@
     <footer><button id="canonBack">Voltar à lista</button>
       <button id="canonSkip"></button><button id="canonFirst">Revisar pendências</button></footer>`;
   document.body.append(dialog);
-  let session, serial=0, singleFile, manualOwner;
+  let session, serial=0, manualFiles, manualOwner;
   function cancel() {
     serial++;
     if (dialog.open) dialog.close();
@@ -55,7 +55,7 @@
     $('#canonNext strong').textContent='';
     for (const id of ['Back','File','Folder','Retry','First','Skip']) $('#canon'+id).onclick=null;
   }
-  function reset() { cancel(); singleFile=null; }
+  function reset() { cancel(); manualFiles=null; }
   dialog.oncancel=e=>{e.preventDefault();cancel();};
   $('#canonClose').onclick=cancel;
   const entry=step=>({key:step.row.key,issue:step.issue});
@@ -143,7 +143,9 @@
       if (!live(run)) throw Error('A lista mudou. Feche o roteiro e abra novamente.');
       const files=window.PilhaFiles.available();
       const library=files || [];
-      if (singleFile?.owner===run.owner && !library.some(item=>item.id===singleFile.item.id)) library.push(singleFile.item);
+      if (manualFiles?.owner===run.owner) {
+        for (const item of manualFiles.items) if (!library.some(i=>i.id===item.id)) library.push(item);
+      }
       const {auto,options}=model.matches(step,library,reader.points());
       if (!review && auto && files) return open(run,auto);
       picker(run,options,error || (!files?'A pasta ainda está sendo lida. Tente de novo em instantes.':''));
@@ -157,8 +159,11 @@
     if (dialog.open) dialog.close();
     const step=run.step, issue=option.whole?'':step.issue;
     const caption=issue ? 'Canon · '+step.row.title : 'Canon · História completa';
+    const batch=manualFiles?.items.includes(option.item) ? manualFiles.items : null;
     window.PilhaReader.openCanon(option.item,{
       key:step.row.key,issue,id:option.item.id,caption,
+      batch:batch?.length>1?batch:null,
+      remember:items=>{if(current(run)) manualFiles={items,owner:run.owner};},
       valid:()=>live(run),
       review:msg=>{ if(current(run)) go(run.orderId,step,true,msg); },
       advance:()=>proceed(run)
@@ -167,17 +172,20 @@
   function addChoice(run,option,manual=false) {
     const {item,whole,saved,page,conflict,different}=option;
     const b=node('button',null,'canon-choice');
-    const label=whole?'Ler encadernado completo':run.step.issue?'Ler esta edição':'Ler história completa';
+    const part=window.PilhaCBZ.parts.parse(item.name);
+    const label=part ? window.PilhaCBZ.parts.label(part)+(whole?' · Encadernado':run.step.issue?' · Edição':' · História') :
+      whole?'Ler encadernado completo':run.step.issue?'Ler esta edição':'Ler história completa';
     b.append(node('b',label+(page?' · pág. '+page:'')),node('span',item.path||item.name));
     const detail=[
-      whole?'Ao concluir, todas as edições desta história serão marcadas.':'',
+      part?(whole?'Todas as edições serão marcadas só ao concluir a última parte.':'O vínculo vale para todas as partes.'):
+        whole?'Ao concluir, todas as edições desta história serão marcadas.':'',
       conflict?'Este CBZ tem outro vínculo. Ao ler, você vai substituí-lo.':'',
       different?'A versão da série é diferente. Confira antes de escolher.':'',
       saved?'Vínculo salvo':manual && !whole?'Confirmar arquivo para esta leitura':''
     ].filter(Boolean).join(' ');
     if (detail) b.append(node('small',detail));
     b.onclick=()=>{
-      if (manual) singleFile={item,owner:run.owner};
+      if (manual) manualFiles={items:option.batch || [item],owner:run.owner};
       open(run,option);
     };
     $('#canonResults').append(b);
@@ -219,22 +227,36 @@
     ($('#canonResults button') || $('#canonFile')).focus({preventScroll:true});
   }
   $('#canonInput').onchange=async event=>{
-    const run=manualOwner, file=event.target.files[0];
+    const run=manualOwner, files=[...event.target.files];
     event.target.value='';
-    if (!file || !run || !live(run)) return;
-    const item={file,name:file.name};
-    $('#canonNotice').textContent='Conferindo o arquivo…';
-    await window.PilhaLocalFiles.index(item);
-    if (!live(run) || !dialog.open) return;
+    const active=()=>run && live(run) && dialog.open;
+    if (!files.length || !active()) return;
+    const step=run.step, filesModel=window.PilhaLocalFiles;
+    let item, batch;
+    $('#canonNotice').textContent='Conferindo a seleção…';
+    try {
+      if (files.length>1) {
+        batch=await filesModel.partsFromInput(files,active);
+        if (!batch || !active()) return;
+        const cbz=window.PilhaCBZ;
+        const opts=cbz.parts.candidates(batch,reader.points(),b=>b.key===step.row.key && (!b.issue || b.issue===step.issue),cbz.bookmark);
+        if (opts.length!==1) throw Error('Selecione uma única cópia de cada parte.');
+        item=opts[0];
+      } else {
+        item={file:files[0],name:files[0].name};
+        await filesModel.index(item);
+      }
+    } catch(error) { if (active()) $('#canonNotice').textContent=error.message; return; }
+    if (!active()) return;
     if (item.error) { $('#canonNotice').textContent=item.error; return; }
-    const step=run.step, mark=window.PilhaCBZ.bookmark(item.id,reader.points()[item.id]);
+    const mark=window.PilhaCBZ.bookmark(item.id,reader.points()[item.id]);
     const canChooseWhole=step.issue && (step.row.issues.length>1 || !step.row.complete);
     $('#canonNotice').textContent=canChooseWhole?
-      'Este arquivo contém só esta edição ou a história completa?':'Confirme o arquivo e a leitura.';
+      'A seleção corresponde só a esta edição ou à história completa?':'Confirme a seleção e a leitura.';
     $('#canonResults').replaceChildren();
     const conflict=mark?.key && (mark.key!==step.row.key || mark.issue!==step.issue);
-    addChoice(run,{item,conflict},true);
-    if (canChooseWhole) addChoice(run,{item,whole:true,conflict:mark?.key && (mark.key!==step.row.key || !!mark.issue)},true);
+    addChoice(run,{item,batch,conflict},true);
+    if (canChooseWhole) addChoice(run,{item,batch,whole:true,conflict:mark?.key && (mark.key!==step.row.key || !!mark.issue)},true);
     $('#canonResults button').focus({preventScroll:true});
   };
   window.PilhaCanon={update,reset};
