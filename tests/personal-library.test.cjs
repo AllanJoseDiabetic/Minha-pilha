@@ -56,6 +56,44 @@ test('personal create/edit/reorder preserves item marks, notes and reading point
   assert.equal(c.state.customOrders[list.id],undefined);assert.equal(c.state.read[secondKey],undefined);assert.equal(c.state.read['batman:4:0'],true);assert.equal(c.state.notes['batman:4:0'],'Built in note');
   assert.equal(JSON.stringify(c.builtInOrders),builtin);
 });
+test('Canon reads a personal manga in list order, keeps its place after reordering and restores it from trash',()=>{
+  const c=bridge(),app=c.window.PilhaApp,list=fixture();
+  const canon=c.window.PilhaCanonModel=require('../assets/js/canon-model.js');
+  c.window.PilhaCBZ=require('../assets/js/cbz-model.js');
+  Object.assign(c,{KEY:'test',storageWarning:false,save(){c.refreshIssueView();return true;},
+    renderNav(){},renderOrder(){},renderFeatured(){},updateStats(){},localStorage:{getItem:()=>'backup'}});
+  list.items[1].title='Berserk #7-8';
+  app.personal.save(list);
+  const reader=app.reader, key='canon:'+list.id;
+  const next=()=>{const steps=reader.route(list.id);return canon.next(steps,canon.resume(steps,reader.points(),list.id));};
+  let step=next();
+  assert.equal(step.row.key,`${list.id}:personal:${list.items[0].id}`);
+  assert.equal(reader.row(step.row.key),step.row);
+  const finish=(step,n)=>{
+    assert.equal(reader.canonPoint(null,list.id,step),true);
+    assert.equal(reader.store(null,'cbz:'+String(n).repeat(64),{key:step.row.key,issue:step.issue,
+      page:3,total:3,at:n,done:true},true),true);
+  };
+  finish(step,1);
+  step=next();assert.equal(step.title,'Berserk #7');
+  finish(step,2);
+  step=next();assert.equal(step.title,'Berserk #8');
+  reader.canonPoint(null,list.id,step);
+  const point=reader.points()[key];
+  list.items.unshift(list.items.pop());
+  app.personal.save(list,app.personal.get(list.id));
+  assert.equal(next().title,'Berserk #8');
+  app.personal.remove(list.id,app.personal.get(list.id));
+  assert.equal(reader.points()[key],undefined);
+  app.reading.restore(list.id,c.state.trash[list.id]);
+  assert.equal(reader.points()[key],point);
+  finish(next(),3);
+  assert.equal(app.issues.status(step.row.key).read,true);
+  assert.equal(c.counts(c.orders.find(o=>o.id===list.id)).read,2);
+  list.items.pop();app.personal.save(list,app.personal.get(list.id));
+  assert.equal(reader.points()[key],undefined);
+  assert.equal(next().title,'Volume 3');
+});
 test('built-in catalogue cannot be edited or deleted through the personal bridge',()=>{
   const c=bridge(),app=c.window.PilhaApp,list=fixture();assert.throws(()=>app.personal.save({...list,id:'batman'}));assert.throws(()=>app.personal.remove('batman',null));assert.equal(c.orders.length,1);
 });

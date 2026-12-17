@@ -92,7 +92,8 @@
       const base=`${order.id}:${section.key??si}:${order.personal?item.key:ii}`;
       for(const [ci,entry]of [item,...(item.companions||[])].entries()){
         const key=base+(ci?':c'+(ci-1):''),context={key,orderId:order.id,publisher:order.publisher||'unknown',personal:!!order.personal,family:order.family};
-        const parsed=parse(entry,context),row={key,...entry,...parsed,orderId:order.id,orderTitle:order.title,hasCompanions:ci===0&&!!item.companions?.length,isCompanion:ci>0};
+        // Personal entries carry an item key. Keep the fully qualified row key used by the reader and progress maps.
+        const parsed=parse(entry,context),row={...entry,...parsed,key,orderId:order.id,orderTitle:order.title,hasCompanions:ci===0&&!!item.companions?.length,isCompanion:ci>0};
         row.issues=[...new Map(parsed.groups.flatMap(g=>g.issues).map(i=>[i.id,i])).values()];rows.set(key,row);list.push(row);
         for(const issue of row.issues){if(!byIssue.has(issue.id))byIssue.set(issue.id,[]);byIssue.get(issue.id).push(key);}
       }

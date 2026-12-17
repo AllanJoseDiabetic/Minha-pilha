@@ -16,6 +16,19 @@ Extraia o ZIP e abra **index.html**. Mantenha os arquivos juntos na mesma pasta.
 
 Os CBZ, as capas e os caminhos das pastas ficam no aparelho e não entram no backup nem no Firebase. Para continuar em outro dispositivo, aguarde a sincronização na mesma conta e selecione a pasta com os mesmos arquivos. Para usar offline, carregue o site e sincronize a conta antes de ficar sem internet. Mantenha os CBZ disponíveis localmente.
 
+## Leitura Canon
+
+1. Em **Meus arquivos**, escolha a pasta dos CBZ ou selecione vários arquivos. Aguarde o fim da busca.
+2. Abra uma lista do catálogo ou uma lista pessoal. Use **Começar Canon** ou **Continuar Canon** no topo. Para começar em outra parte da lista, toque em **Canon** na história ou no ícone de rota ao lado de uma edição.
+3. O leitor procura o arquivo pelo vínculo salvo, pelo título ou pela série e pelo número. Se houver mais de uma opção, confira os nomes e escolha. Para corrigir a escolha, use **Canon** dentro do leitor.
+4. Na última página, toque em **Concluir e seguir**. O site marca a leitura e procura a próxima pendência na ordem da lista inteira, mesmo se a busca mostrar só uma história. Em *Tales of the Batman: Steve Englehart*, depois de *Detective Comics* #439 vem a #469.
+
+**Se faltar um arquivo**, use **Localizar CBZ** ou volte a **Meus arquivos** e escolha outra pasta. **Pesquisar no Batcave via Google** abre uma pesquisa externa só quando você toca no link. **Pular edição** ou **Pular história** deixa a leitura em aberto. No fim da sequência, use **Revisar pendências** para voltar ao primeiro item em aberto.
+
+**Encadernados e extras** exigem atenção. Confirme **Ler encadernado completo** apenas se o CBZ reunir a história inteira. Ao concluir esse arquivo, o site marca todas as edições da história. O leitor não tenta adivinhar as páginas de cada edição. Se a lista mencionar material sem numeração e você ler por edição, o site pedirá que confirme os extras.
+
+**Continuar Canon** retoma o roteiro da lista. O ponto fica separado de **Marcar onde parei**. Com a mesma conta, a página e o roteiro sincronizam quando a conexão volta. Para retomar em outro aparelho, selecione os mesmos CBZ nele. **Ler CBZ** continua disponível para leitura livre.
+
 ## Leitor de CBZ
 
 1. Para sincronizar entre aparelhos, entre na sua conta. Abra **Abrir CBZ** no topo ou **Ler CBZ** numa história. O ícone de livro ao lado de um número vincula apenas aquela edição.

@@ -411,7 +411,8 @@
     }
     controls();
   }
-  async function show() {
+  let restoring;
+  async function restore() {
     if (checked || busy) { refresh(); return; }
     checked = true;
     if (!hasHandle) return;
@@ -425,6 +426,10 @@
     } catch { /* Manual selection still works when IndexedDB is unavailable. */ }
   }
 
+  function show() {
+    if (!restoring) restoring=restore().finally(()=>{ restoring=null; });
+    return restoring;
+  }
   $('#filesTemporary').onclick = () => selectInput(dirInput);
   $('#filesBegin').onclick = $('#filesPick').onclick = pick;
   $('#filesMulti').onclick = $('#filesInstead').onclick = () => selectInput(multiInput);
@@ -450,7 +455,8 @@
     $('#files'+id).onclick = () => rail.scrollBy({left:direction*(rail.firstElementChild.offsetWidth+14),behavior:'smooth'});
   }
   window.PilhaFiles = {show,refresh,following:item=>model.following(items,item),
+    available:()=>busy?null:items.slice(),
     find:id=>items.find(item=>item.id===id),
-    changeAccount(){ reset(); if (!panel.hidden) show(); }};
+    changeAccount(){ reset(); restoring=null; if (!panel.hidden) show(); }};
   controls();
 })();

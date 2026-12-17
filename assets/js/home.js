@@ -81,9 +81,10 @@
     if(!allTags.includes(tag))tag='';
     $('#homeTag').innerHTML='<option value="">Todas as tags</option>'+allTags.map(t=>`<option value="${escape(t)}">${escape(t)}</option>`).join('');$('#homeTag').value=tag;
     const catalogue=app.catalogue();
-    const started=catalogue.filter(o=>(o.progress.read||o.progress.partial||progress.current[o.id])&&o.progress.read<o.progress.total);
+    const bookmarked=id=>!!(progress.current[id] || progress.current['canon:'+id]);
+    const started=catalogue.filter(o=>(o.progress.read||o.progress.partial||bookmarked(o.id))&&o.progress.read<o.progress.total);
     const active=started.find(o=>o.id===progress.lastSelectedOrder)||started[0];
-    if(active)active.bookmarked=!!progress.current[active.id];
+    if(active)active.bookmarked=bookmarked(active.id);
     slides=[active,...highlights.map(id=>catalogue.find(o=>o.id===id))].filter((o,i,a)=>o&&a.indexOf(o)===i).slice(0,5);
     if(slide>=slides.length)slide=0;
     drawHero();

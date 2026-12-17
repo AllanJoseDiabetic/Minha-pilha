@@ -60,7 +60,7 @@
     if(!row.issues.length)return `<details class="issue-tree issue-unknown"><summary>Conteúdo da história</summary><p>A fonte não informa a numeração das edições. Use a marcação da história completa; nenhum vínculo automático foi presumido.</p></details>`;
     const groups=row.groups.map(group=>`<details class="issue-series" open><summary><span class="issue-series-name">${escapeHtml(group.label)}</span><small class="issue-series-version">${group.linked?(group.version.startsWith('y')?group.version.slice(1):'vol. '+group.version.slice(1)):'Marcação local'}</small></summary>${!group.linked?'<p class="issue-local-hint">Referência sem vínculo confirmado com outras histórias.</p>':''}<div class="issue-leaves">${group.issues.map(issue=>{
       const checked=!!issueView.marks.get(issue.id)?.read,occurrences=issueIndex.byIssue.get(issue.id)||[],other=occurrences.filter(k=>k!==key);
-      return `<div class="issue-leaf"><label><input type="checkbox" class="issue-check" data-issue="${escapeHtml(issue.id)}" ${checked?'checked':''} aria-label="Marcar ${escapeHtml(issue.title)} como lido"><span class="issue-number">#${escapeHtml(issue.number)}</span><span class="issue-read-label" aria-hidden="true">Lida</span></label><button class="read-cbz" title="Ler CBZ desta edição" data-part="${escapeHtml(issue.id)}" aria-label="Ler CBZ de ${escapeHtml(issue.title)}">${window.pilhaIcon("book")}</button>${other.length?`<button class="text-button issue-matches" data-issue="${escapeHtml(issue.id)}" aria-label="Ver ${other.length} ${other.length===1?'outra história':'outras histórias'} com ${escapeHtml(issue.title)}">↗ ${other.length} ${other.length===1?'outra história':'outras histórias'}</button>`:''}</div>`;
+      return `<div class="issue-leaf"><label><input type="checkbox" class="issue-check" data-issue="${escapeHtml(issue.id)}" ${checked?'checked':''} aria-label="Marcar ${escapeHtml(issue.title)} como lido"><span class="issue-number">#${escapeHtml(issue.number)}</span><span class="issue-read-label" aria-hidden="true">Lida</span></label><button type="button" class="canon-here" data-part="${escapeHtml(issue.id)}" title="Leitura Canon a partir daqui" aria-label="Iniciar Canon em ${escapeHtml(issue.title)}">${window.pilhaIcon("canon")}</button><button class="read-cbz" title="Ler CBZ desta edição" data-part="${escapeHtml(issue.id)}" aria-label="Ler CBZ de ${escapeHtml(issue.title)}">${window.pilhaIcon("book")}</button>${other.length?`<button class="text-button issue-matches" data-issue="${escapeHtml(issue.id)}" aria-label="Ver ${other.length} ${other.length===1?'outra história':'outras histórias'} com ${escapeHtml(issue.title)}">↗ ${other.length} ${other.length===1?'outra história':'outras histórias'}</button>`:''}</div>`;
     }).join('')}</div></details>`).join('');
     return `<details class="issue-tree ${status.read?'issues-complete':status.partial?'issues-partial':''}" data-issue-row="${escapeHtml(key)}" ${expandedGroups.has('issues:'+key)?'open':''}><summary><span class="issue-tree-title">Edições desta história</span><span class="issue-count">${status.done} / ${status.total} lidas</span></summary><div class="issue-progress" aria-hidden="true"><span style="width:${Math.round(status.done/status.total*100)}%"></span></div>${!row.complete?'<p class="issue-help">A fonte também menciona conteúdo sem numeração. Depois das edições, confirme a leitura completa na caixa da história.</p>':''}${groups}</details>`;
   }
@@ -187,6 +187,11 @@
   function readableEntriesFor(order) { return entriesFor(order); }
 
   function currentText(order) {
+    if (state.current['canon:'+order.id] && window.PilhaCanonModel) {
+      const steps=window.PilhaApp.reader.route(order.id), model=window.PilhaCanonModel;
+      const step=model.next(steps,model.resume(steps,state.current,order.id)) || model.next(steps);
+      if (step) return 'Canon · '+step.title;
+    }
     const currentKey = state.current[order.id];
     if (!currentKey) return 'Nenhum ponto marcado';
     for (let sectionIndex = 0; sectionIndex < order.sections.length; sectionIndex++) {
@@ -204,7 +209,7 @@
   function activeOrders() {
     return orders.filter(order => {
       const progress = counts(order);
-      return progress.read < progress.total && (progress.read > 0 || progress.partial > 0 || Boolean(state.current[order.id]));
+      return progress.read < progress.total && (progress.read > 0 || progress.partial > 0 || Boolean(state.current[order.id] || state.current['canon:'+order.id]));
     });
   }
   function uniqueOrders(list) { const seen = new Set(); return list.filter(order => order && !seen.has(order.id) && seen.add(order.id)); }
@@ -394,6 +399,7 @@
     const savedPoint = target && state.current[order.id] === target.key;
     nextButton.textContent = target ? (savedPoint ? 'Retomar leitura →' : progress.read ? 'Próxima leitura →' : 'Começar leitura →') : 'Ordem concluída ✓';
     $('#resumeLabel').textContent = savedPoint ? 'ONDE VOCÊ PAROU' : 'PRÓXIMA LEITURA';
+    window.PilhaCanon?.update();
     $('#resumeTitle').textContent = target?.title || 'Todas as leituras desta ordem estão concluídas.';
     $('#resumePhase').textContent = target ? (order.sections.find((section, index) => target.key.startsWith(`${order.id}:${section.key ?? index}:`))?.title || '') : 'Sua pilha ganhou mais uma história.';
     $('#orderMeta').innerHTML = `<span><b>${escapeHtml(order.publisher)} › ${escapeHtml(order.family)}</b> · ${order.sections.length} capítulos · ${progress.total} itens</span>${order.source ? `<a class="source-link" href="${escapeHtml(order.source)}" target="_blank" rel="noopener">Ver fonte original ↗</a>` : ''}`;
@@ -419,7 +425,7 @@
           visible++;
           const note = state.notes[key]?.trim();
           const date = issueView.completedAt[key];
-          return `<div class="comic-row ${companion ? 'companion-row' : ''} ${read ? 'is-read' : ''} ${current ? 'is-current' : ''}" data-key="${escapeHtml(key)}"><input class="check" type="checkbox" ${read ? 'checked' : ''} aria-label="Marcar ${escapeHtml(entry.title)} como lido"><span class="comic-copy"><strong class="comic-title">${escapeHtml(entry.title)}</strong>${partial?'<span class="issue-partial">Leitura parcial</span>':''}${entry.details ? `<span class="comic-details">${escapeHtml(entry.details)}</span>` : ''}<span class="reading-metadata">${read && date ? `<span class="read-date">✓ Lido em ${formatDate(date)}</span>` : ''}${state.ratings[key] ? `<span class="read-rating">${'★'.repeat(state.ratings[key])}</span>` : ''}${note ? '<span class="note-saved">● Nota salva</span>' : ''}</span></span><span class="row-actions">${arcAction}<button class="read-cbz" type="button" aria-label="Ler CBZ de ${escapeHtml(entry.title)}">${window.pilhaIcon("book")} Ler CBZ</button><button class="note-btn ${note ? 'has-note' : ''}" type="button">${note || state.ratings[key] ? '✎ Avaliar / nota' : '☆ Avaliar / nota'}</button><button class="current-btn" type="button" title="${current ? 'Onde parei' : 'Marcar onde parei'}" aria-label="${current ? 'Onde parei' : 'Marcar onde parei'}: ${escapeHtml(entry.title)}">${current ? '★ Onde parei' : '☆ Marcar onde parei'}</button></span></div>${issueTree(key)}`;
+          return `<div class="comic-row ${companion ? 'companion-row' : ''} ${read ? 'is-read' : ''} ${current ? 'is-current' : ''}" data-key="${escapeHtml(key)}"><input class="check" type="checkbox" ${read ? 'checked' : ''} aria-label="Marcar ${escapeHtml(entry.title)} como lido"><span class="comic-copy"><strong class="comic-title">${escapeHtml(entry.title)}</strong>${partial?'<span class="issue-partial">Leitura parcial</span>':''}${entry.details ? `<span class="comic-details">${escapeHtml(entry.details)}</span>` : ''}<span class="reading-metadata">${read && date ? `<span class="read-date">✓ Lido em ${formatDate(date)}</span>` : ''}${state.ratings[key] ? `<span class="read-rating">${'★'.repeat(state.ratings[key])}</span>` : ''}${note ? '<span class="note-saved">● Nota salva</span>' : ''}</span></span><span class="row-actions">${arcAction}<button type="button" class="canon-here" title="Leitura Canon a partir desta história" aria-label="Iniciar Canon em ${escapeHtml(entry.title)}">${window.pilhaIcon("canon")} Canon</button><button class="read-cbz" type="button" aria-label="Ler CBZ de ${escapeHtml(entry.title)}">${window.pilhaIcon("book")} Ler CBZ</button><button class="note-btn ${note ? 'has-note' : ''}" type="button">${note || state.ratings[key] ? '✎ Avaliar / nota' : '☆ Avaliar / nota'}</button><button class="current-btn" type="button" title="${current ? 'Onde parei' : 'Marcar onde parei'}" aria-label="${current ? 'Onde parei' : 'Marcar onde parei'}: ${escapeHtml(entry.title)}">${current ? '★ Onde parei' : '☆ Marcar onde parei'}</button></span></div>${issueTree(key)}`;
         };
         const main = makeRow(item, mainKey, false, groupAction);
         const companions = (item.companions || []).map((companion, companionIndex) => makeRow(companion, keyFor(order.id, sectionKey, order.personal ? item.key : itemIndex, companionIndex), true)).join('');
@@ -429,7 +435,7 @@
       return rows ? `<section class="section-block"><h3 class="section-title"><span class="phase-number">${String(sectionIndex + 1).padStart(2, '0')}</span>${escapeHtml(section.title)}</h3>${rows}</section>` : '';
     }).join('');
     $('#emptyState').hidden = visible > 0;
-    $('#visibleCount').textContent = `${visible} itens`;
+    $('#visibleCount').textContent = `${visible} ${visible===1?'item':'itens'}`;
     document.querySelectorAll('.filter').forEach(button => { button.setAttribute('aria-pressed', String(button.dataset.filter === filter)); button.classList.toggle('active', button.dataset.filter === filter); });
     document.querySelectorAll('.group-details').forEach(detail => detail.ontoggle = () => {
       if (detail.open) expandedGroups.add(detail.dataset.detail); else expandedGroups.delete(detail.dataset.detail);
@@ -643,6 +649,23 @@
   window.PilhaApp = {
     getProgress: () => JSON.parse(JSON.stringify(state)),
     reader: {
+      order: () => selected,
+      route: orderId => window.PilhaCanonModel.route(issueIndex.byOrder.get(orderId)||[],
+        isRead, id=>!!issueView.marks.get(id)?.read),
+      canonPoint(owner,orderId,step) {
+        if (owner!==accountId) throw Error('A conta mudou. Reabra a lista.');
+        const row=issueIndex.rows.get(step.row.key);
+        if (row?.orderId!==orderId || row.title!==step.row.title ||
+            (step.issue && !row.issues.some(part=>part.id===step.issue))) throw Error('A lista mudou. Reabra a leitura.');
+        const id='canon:'+orderId, point=JSON.stringify({key:row.key,issue:step.issue});
+        if (state.current[id]!==point) {
+          state.current[id]=point;
+          const stored=save(true);
+          updateStats(); renderFeatured(); window.PilhaHome?.refresh();
+          return stored;
+        }
+        return !storageWarning;
+      },
       rows: () => issueIndex.rows.values(),
       row: key => issueIndex.rows.get(key),
       points: () => ({...state.current}),
@@ -724,6 +747,7 @@
         if (Object.keys(state.customOrders).length >= window.PilhaPersonal.MAX_LISTS) throw Error('Sua biblioteca já tem 100 listas pessoais.');
         const record=window.PilhaReadingModel.parseTrash(base,id,window.PilhaPersonal);
         state.customOrders[id]=record.list;
+        if (record.canon) state.current['canon:'+id]=record.canon;
         for (const field of ['read','notes','completedAt','ratings','current','favoriteOrders','queueOrders','tags','sessions','issueRead']) Object.assign(state[field],record[field]);
         delete state.trash[id]; refreshOrders(); selectOrder(id);
       },
@@ -752,13 +776,22 @@
           if (state.current[list.id] && !keep.has(state.current[list.id])) delete state.current[list.id];
         }
         state.customOrders[list.id] = value;
-        refreshOrders(); selectOrder(list.id);
+        refreshOrders();
+        if (state.current['canon:'+list.id] && window.PilhaCanonModel) {
+          const steps=window.PilhaApp.reader.route(list.id);
+          if (!window.PilhaCanonModel.cursor(steps,state.current,list.id)) delete state.current['canon:'+list.id];
+        }
+        selectOrder(list.id);
       },
       remove(id, base) {
         if (!window.PilhaPersonal.isId(id) || !state.customOrders[id]) throw Error('Lista pessoal não encontrada.');
         if (state.customOrders[id] !== base) throw Error('A lista mudou. Abra a versão atual antes de excluir.');
         if (Object.keys(state.trash).length >= 20 && !state.trash[id]) throw Error('Sua lixeira tem 20 listas. Restaure ou exclua uma delas antes de continuar.');
         const record={list:base,deletedAt:new Date().toISOString()};
+        if (state.current['canon:'+id] && window.PilhaCanonModel) {
+          const point=window.PilhaCanonModel.cursor(window.PilhaApp.reader.route(id),state.current,id);
+          if (point) record.canon=JSON.stringify(point);
+        }
         for (const field of ['read','notes','completedAt','ratings','current','favoriteOrders','queueOrders']) record[field]=Object.fromEntries(Object.entries(state[field]).filter(([key])=>key===id||key.startsWith(`${id}:`)));
         record.issueRead=Object.fromEntries(Object.entries(state.issueRead).filter(([key])=>key.startsWith(`local:${id}:`)));
         record.tags=state.tags[id]?{[id]:state.tags[id]}:{};
@@ -766,7 +799,7 @@
         const trashValue=JSON.stringify(record);
         window.PilhaReadingModel.parseTrash(trashValue,id,window.PilhaPersonal);
         state.trash[id]=trashValue;
-        delete state.customOrders[id];delete state.tags[id];
+        delete state.customOrders[id];delete state.tags[id];delete state.current['canon:'+id];
         for(const key of Object.keys(record.issueRead))delete state.issueRead[key];
         for(const sessionId of Object.keys(record.sessions))delete state.sessions[sessionId];
         for (const field of ['current', 'favoriteOrders', 'queueOrders']) delete state[field][id];

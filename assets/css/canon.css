@@ -1,0 +1,55 @@
+.canon-strip{display:flex;align-items:center;gap:14px;padding:15px 19px;margin-top:10px;border:1px solid #45402e;background:linear-gradient(110deg,#24231f,#181c24);border-radius:12px}
+.canon-symbol{display:grid;place-items:center;background:#ffce4517;color:var(--yellow);border-radius:10px;flex:none;width:39px;height:39px}
+.canon-symbol .mp-icon{width:23px;height:23px}
+#filesPanel .canon-return,.canon-return{display:flex;align-items:center;justify-content:start;gap:14px;width:100%;border:1px solid #52472e;background:#242119;color:var(--yellow);padding:13px 17px;text-align:left;font-size:13px;margin-top:15px;border-radius:9px}
+.canon-return span{display:grid;gap:2px;min-width:0}
+.canon-return small{overflow-wrap:anywhere;color:#dddfe6;font-size:13px;font-weight:400}
+.canon-return>.mp-icon:last-child{margin-left:auto}
+.canon-strip>div{display:grid;gap:3px;min-width:0;flex:1}
+.canon-strip b,#canonDialog header span{font-size:11px;text-transform:uppercase;letter-spacing:1.4px;color:var(--yellow);font-weight:700}
+#canonPreview{font-size:15px;color:#f0f2f6;font-weight:600;overflow-wrap:anywhere}
+#canonStart,#canonDialog :is(button,a){display:inline-flex;justify-content:center;align-items:center;gap:7px;min-height:42px;padding:10px 14px;background:#212731;border:1px solid #3b424e;font-size:13px;font-weight:600;color:#e1e6ed;text-decoration:none;border-radius:9px}
+#canonStart,#canonDialog #canonFirst{background:var(--yellow);border-color:transparent;color:#171819;font-weight:700}
+#canonStart:hover{filter:brightness(1.09)}
+.row-actions .canon-here,.issue-leaf .canon-here{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:12px;color:#d7def0;background:#232732;border:1px solid #353c49;border-radius:8px;padding:5px 8px;min-height:31px}
+.issue-leaf .canon-here{background:transparent;border-color:transparent;color:#b1bacc;min-width:32px}
+.canon-here .mp-icon{width:16px;height:16px}
+.issue-leaf .canon-here:hover,.row-actions .canon-here:hover,#canonDialog :is(button,a):hover,#cbzDialog #cbzCanonGuide{color:var(--yellow);background:#302a20;border-color:#71613e}
+#cbzDialog #cbzCanonGuide{padding-inline:10px;white-space:nowrap;font-size:12px}
+#canonDialog{width:min(540px,94vw);color:#f6f6f8;background:#191d25;max-height:92dvh;overscroll-behavior:contain;border:1px solid #383e48;border-radius:18px;padding:24px;box-shadow:0 24px 80px #0007;overflow-wrap:anywhere}
+#canonDialog::backdrop{background:#060912d9;backdrop-filter:blur(6px)}
+html:has(#canonDialog[open]){overflow:hidden}
+#canonDialog header,#canonDialog header span,#canonDialog footer,#canonTools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#canonDialog header{justify-content:space-between}
+#canonDialog #canonClose{padding:8px;min-height:36px}
+#canonDialog h2{font:var(--display);font-size:clamp(30px,4vw,42px);margin:8px 0;line-height:1.02}
+#canonDialog p,#canonNotice,#canonNext{font-size:13px;line-height:1.5;color:#b8c1cf;margin:6px 0}
+#canonList{font-size:12px!important;color:#9ca8b9!important}
+#canonNotice{border-block:1px solid #333943;margin:16px 0;padding:14px 0;color:#e2e6ed}
+#canonResults{display:grid;gap:9px;margin-bottom:14px;max-height:36dvh;overflow:auto;scrollbar-width:thin}
+#canonResults:empty{display:none}
+#canonDialog .canon-choice{display:grid;justify-items:start;justify-content:stretch;text-align:left;gap:4px;min-width:0;line-height:1.4}
+#canonDialog .canon-choice:focus-visible{outline-offset:-3px}
+.canon-choice b{color:var(--yellow);font-size:14px}
+.canon-choice span,.canon-choice small{font-weight:400}
+.canon-choice small{color:#bdc6d2;font-size:12px}
+#canonDialog #canonSearch{background:none;border:0;justify-content:flex-start;color:#c8d7ea;font-size:12px;padding:5px 0;text-decoration:underline;text-underline-offset:4px}
+#canonNext{display:flex;flex-direction:column;gap:3px;margin-top:16px}
+#canonNext span{text-transform:uppercase;letter-spacing:1.5px;font-size:10px;color:#95a1b3}
+#canonEnd{display:grid;place-items:center;color:var(--yellow)}
+#canonEnd .mp-icon{width:48px;height:48px}
+#canonDialog footer{margin:18px 0 0;padding:14px 0 0;background:none;border-top:1px solid #333943;justify-content:space-between}
+#canonDialog #canonBack{border-color:transparent;background:none;padding-inline:0;color:#bcc6d2}
+@media(max-width:650px){
+  .canon-strip{padding:14px;gap:10px;flex-wrap:wrap}
+  .canon-strip>div{min-width:60%}
+  #canonStart{width:100%}
+  #canonDialog{padding:18px}
+  #canonDialog :is(button,a){font-size:12px;padding:9px 10px}
+  #canonTools button{flex:auto}
+  #canonTools #canonSearch{width:100%}
+  #cbzViewer:has(#cbzCanonGuide:not([hidden])) .cbz-headline{flex-basis:calc(100% - 55px)}
+  #cbzViewer:has(#cbzCanonGuide:not([hidden])) footer{gap:6px}
+  #cbzViewer:has(#cbzCanonGuide:not([hidden])) #cbzNext.last{white-space:nowrap;font-size:12px;padding-inline:6px}
+  .issue-leaf{gap:4px}
+}

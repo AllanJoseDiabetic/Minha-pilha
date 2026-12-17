@@ -31,6 +31,12 @@
     if (!plain(raw) || typeof raw.deletedAt !== 'string' || !Number.isFinite(Date.parse(raw.deletedAt))) throw Error('Data de exclusão inválida.');
     const list = personal.parse(raw.list, id), validKeys = new Set(list.items.map(item => `${id}:personal:${item.id}`));
     const result = {list:raw.list,deletedAt:raw.deletedAt};
+      if (raw.canon!==undefined) {
+        if (typeof raw.canon!=='string' || raw.canon.length>1000) throw Error('Ponto Canon inválido.');
+        const point=JSON.parse(raw.canon);
+        if (!plain(point) || !validKeys.has(point.key) || typeof point.issue!=='string') throw Error('Ponto Canon inválido.');
+        result.canon=JSON.stringify({key:point.key,issue:point.issue});
+      }
     result.issueRead=raw.issueRead||{};
     const issueModel=typeof module!=='undefined'&&module.exports?require('./issue-model.js'):root.PilhaIssues;
     issueModel.validate(result.issueRead);

@@ -90,6 +90,23 @@ async function client(server, storage = new Map(), passwordAPI = {}) {
   };
 }
 (async()=>{
+  await test('Canon syncs each list after reconnect and keeps manual bookmarks and accounts separate',async()=>{
+    const server=fakeServer(),a=await client(server),b=await client(server),other=await client(server);
+    const key='canon:batman', point=JSON.stringify({key:'batman:4:19',issue:'local:batman:4:19:detective-comics:unknown:469'});
+    a.login('one'); b.login('one'); other.login('two');
+    a.connect(false); a.edit('current',key,point);
+    b.edit('current','batman','batman:0:0');
+    b.edit('current','canon:robin',JSON.stringify({key:'robin:1:2',issue:''}));
+    await b.flush();
+    assert.equal(b.app.getProgress().current[key],undefined);
+    a.connect(true); await a.flush();
+    assert.equal(b.app.getProgress().current[key],point);
+    assert.equal(a.app.getProgress().current.batman,'batman:0:0');
+    assert.equal(JSON.parse(a.app.getProgress().current['canon:robin']).key,'robin:1:2');
+    assert.deepEqual(other.app.getProgress().current,{});
+    await a.logout(); a.login('two');
+    assert.equal(a.app.getProgress().current[key],undefined);
+  });
   await test('CBZ page and completion survive reconnect without replacing a manual marker or crossing accounts',async()=>{
     const server=fakeServer(),a=await client(server),b=await client(server),c=await client(server);
     const id='cbz:'+'a'.repeat(64), key='batman:4:0';
