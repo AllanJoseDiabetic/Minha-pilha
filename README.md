@@ -64,6 +64,7 @@ Mover arquivos do site não muda as chaves do armazenamento local nem o endereç
 
 ## Versões preservadas
 
+- Antes da correção de `Issue` e da inclusão de *Batman: The Wrath*, tag [`backup/pre-issue-wrath-e85b32d`](https://github.com/AllanJoseDiabetic/Minha-pilha/tree/backup/pre-issue-wrath-e85b32d).
 - Antes dos CBZ em partes, tag [`backup/pre-cbz-partes-9084a9d`](https://github.com/AllanJoseDiabetic/Minha-pilha/tree/backup/pre-cbz-partes-9084a9d).
 - Antes da Leitura Canon, tag [`backup/pre-leitura-canon-b446983`](https://github.com/AllanJoseDiabetic/Minha-pilha/tree/backup/pre-leitura-canon-b446983).
 - Antes de Meus arquivos: tag `backup/pre-meus-arquivos-967eb56`.

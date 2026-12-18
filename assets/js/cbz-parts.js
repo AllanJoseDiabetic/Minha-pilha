@@ -1,5 +1,6 @@
 (function(root) {
   'use strict';
+  const {cleanIssueLabel}=typeof module==='object'?require('./issue-model.js'):root.PilhaIssues;
   // Only an explicit part marker splits a CBZ. #2, Vol. 2 and a browser's
   // duplicate suffix (2) are meaningful elsewhere in the catalogue.
   const marker=/(?:^|[\s._–—\-[({])(?:part(?:e)?|pt)\.?[\s._#-]*(\d{1,5}|[ivxlcdm]+)(?:[\s._-]*(?:[\[(]\s*)?(?:of|de|\/)[\s._-]*(\d{1,5}|[ivxlcdm]+))?(?=$|[\s._\])}–—-])/iu;
@@ -12,7 +13,7 @@
     return [...roman].reduce((sum,ch,i)=>sum+(values[ch]<values[roman[i+1]]?-1:1)*values[ch],0);
   }
   function parse(name) {
-    const base=name.replace(/\.cbz$/i,'').replace(/_/g,' ').trim();
+    const base=cleanIssueLabel(name.replace(/\.cbz$/i,'')).trim();
     const match=marker.exec(base);
     if (!match) return null;
     const n=number(match[1]), total=number(match[2]);
@@ -56,6 +57,25 @@
       if (q?.key===p.key) list.push(other);
     }
     return list;
+  }
+  // Only reuse a link from an actual sibling in this selection or folder.
+  // A shared title alone cannot identify a private list or a series version.
+  function siblingLink(list,item,points,bookmark) {
+    const p=readPart(item);
+    if (!p || p.n===1) return null;
+    const {slots,conflict,seen,total}=index(family(item,list));
+    if (conflict || (total && seen>total)) return null;
+    let link=null;
+    for (const [n,options] of slots) {
+      if (n>=p.n) continue;
+      if (options.length!==1) return null;
+      const id=options[0].id,b=bookmark(id,points[id]);
+      if (!b?.key || b.part?.n!==n) continue;
+      if ((total && b.part.total && total!==b.part.total) ||
+          (link && (!same(link,b) || link.part.first!==b.part.first))) return null;
+      if (!link || n>link.part.n) link=b;
+    }
+    return link;
   }
   function index(list) {
     const slots=new Map(), ids=new Map(), totals=new Set();
@@ -155,6 +175,6 @@
     }
     return out;
   }
-  const api={parse,label,valid,group,family,index,plan,canFinish,candidates};
+  const api={parse,label,valid,group,family,index,plan,canFinish,candidates,siblingLink};
   if (typeof module==='object') module.exports=api; else root.PilhaCBZParts=api;
 })(typeof window==='undefined'?{}:window);

@@ -249,14 +249,35 @@
     } catch(error) { if (active()) $('#canonNotice').textContent=error.message; return; }
     if (!active()) return;
     if (item.error) { $('#canonNotice').textContent=item.error; return; }
-    const mark=window.PilhaCBZ.bookmark(item.id,reader.points()[item.id]);
-    const canChooseWhole=step.issue && (step.row.issues.length>1 || !step.row.complete);
-    $('#canonNotice').textContent=canChooseWhole?
-      'A seleção corresponde só a esta edição ou à história completa?':'Confirme a seleção e a leitura.';
+    const cbz=window.PilhaCBZ;
+    const mark=cbz.bookmark(item.id,reader.points()[item.id]);
+    const single=cbz.issueInStory(step.row,cbz.titleFromFile(item.name));
+    if (single && single.issue!==step.issue) {
+      const found=reader.route(run.orderId).find(s=>s.row.key===step.row.key && s.issue===single.issue);
+      if (!found) return;
+      $('#canonNotice').textContent='O arquivo corresponde a '+single.label+'. Você pode ir para essa edição ou escolher outro CBZ. As edições puladas ficam pendentes.';
+      const jump=node('button','Ir para '+single.label,'canon-choice');
+      jump.onclick=()=>{
+        if (!live(run)) return;
+        manualFiles={items:batch || [item],owner:run.owner};
+        go(run.orderId,found,true);
+      };
+      $('#canonResults').replaceChildren(jump);
+      jump.focus({preventScroll:true});
+      return;
+    }
+    const canChooseWhole=!single && step.issue && (step.row.issues.length>1 || !step.row.complete);
+    const match=model.matches(step,[item],reader.points()).options[0];
+    const collection=canChooseWhole && match?.whole && !match.conflict;
+    $('#canonNotice').textContent=collection?
+      'O título corresponde ao encadernado. Confira se ele reúne a história inteira.':
+      canChooseWhole?'A seleção corresponde só a esta edição ou à história completa?':'Confirme a seleção e a leitura.';
     $('#canonResults').replaceChildren();
     const conflict=mark?.key && (mark.key!==step.row.key || mark.issue!==step.issue);
-    addChoice(run,{item,batch,conflict},true);
-    if (canChooseWhole) addChoice(run,{item,batch,whole:true,conflict:mark?.key && (mark.key!==step.row.key || !!mark.issue)},true);
+    const whole={item,batch,whole:true,conflict:mark?.key && (mark.key!==step.row.key || !!mark.issue)};
+    if (collection) addChoice(run,whole,true);
+    addChoice(run,{item,batch,conflict,different:match?.different},true);
+    if (canChooseWhole && !collection) addChoice(run,whole,true);
     $('#canonResults button').focus({preventScroll:true});
   };
   window.PilhaCanon={update,reset};

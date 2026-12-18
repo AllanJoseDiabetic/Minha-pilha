@@ -86,12 +86,24 @@
     const complete=groups.length>0&&!incomplete&&/^[\s.;,]*$/.test(tail);
     return {groups,complete};
   }
+  // Only a marker immediately before a number is metadata. Keep titles like
+  // "1st Issue Special" and "The Last Issue" intact.
+  function cleanIssueLabel(text){
+    return text.replace(/_/g,' ')
+      .replace(/[\[(]\s*(issue\b[^()[\]]*[\d½])\s*[\])]/gi,' $1')
+      .replace(/[\s.:\-–—]+issue[\s.:#\-–—]*(?:no\.?\s*#?\s*)?(?=\d|½)/gi,' #')
+      .replace(/#\s*0*(\d+)/g,'#$1');
+  }
+  function groupKeys(orderId,sectionKey,item,index){
+    const key=orderId+':'+sectionKey+':'+(item.key??index);
+    return [key,...(item.companions||[]).map((child,i)=>key+':c'+(child.key??i))];
+  }
   function build(orders){
     const rows=new Map(),byIssue=new Map(),byOrder=new Map();
     for(const order of orders){const list=[];byOrder.set(order.id,list);for(const [si,section]of order.sections.entries())for(const [ii,item]of section.items.entries()){
-      const base=`${order.id}:${section.key??si}:${order.personal?item.key:ii}`;
+      const keys=groupKeys(order.id,section.key??si,item,ii);
       for(const [ci,entry]of [item,...(item.companions||[])].entries()){
-        const key=base+(ci?':c'+(ci-1):''),context={key,orderId:order.id,publisher:order.publisher||'unknown',personal:!!order.personal,family:order.family};
+        const key=keys[ci],context={key,orderId:order.id,publisher:order.publisher||'unknown',personal:!!order.personal,family:order.family};
         // Personal entries carry an item key. Keep the fully qualified row key used by the reader and progress maps.
         const parsed=parse(entry,context),row={...entry,...parsed,key,orderId:order.id,orderTitle:order.title,hasCompanions:ci===0&&!!item.companions?.length,isCompanion:ci>0};
         row.issues=[...new Map(parsed.groups.flatMap(g=>g.issues).map(i=>[i.id,i])).values()];rows.set(key,row);list.push(row);
@@ -136,6 +148,6 @@
     for(const key of affected){if(after.read[key]){progress.read[key]=true;if(!progress.completedAt[key]&&after.completedAt[key])progress.completedAt[key]=after.completedAt[key];}else{delete progress.read[key];delete progress.completedAt[key];}}
     return {affected:[...affected],targets:[...targets],crossed:[...affected].filter(k=>!direct.has(k)),view:after};
   }
-  const api={parse,build,validate,view,mark,numbersFor};
+  const api={parse,build,validate,view,mark,numbersFor,groupKeys,cleanIssueLabel};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PilhaIssues=api;
 })(typeof window==='undefined'?{}:window);

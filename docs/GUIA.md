@@ -31,6 +31,10 @@ Os CBZ, as capas e os caminhos das pastas ficam no aparelho e não entram no bac
 
 ## CBZ em partes
 
+Se você abrir a parte 2 ou 3 de *Batgirl: Year One* separadamente, confira a história sugerida e a lista. **Ler parte 2** abre a segunda parte do encadernado. Para mudar a lista, use **Alterar**. Para vincular só a edição #2, digite `Batgirl Year One #2` na busca.
+
+O leitor reaproveita o vínculo de uma parte anterior quando consegue identificá-la na mesma pasta ou seleção. Se o leitor indicar uma parte pendente, abra a parte indicada ou escolha **Selecionar as partes juntas**.
+
 1. Guarde as partes na mesma pasta e abra a pasta em **Meus arquivos**. Também dá para selecionar os arquivos de uma mesma história juntos em **Abrir CBZ**, **Ler CBZ** ou **Localizar CBZ**. Cada parte deve ser um CBZ que abre sozinho.
 2. Mantenha o mesmo nome de série, ano, volume e edição. Por exemplo, use `Batgirl_Year_One_Deluxe_Edition_(Part_1).cbz` e `Batgirl_Year_One_Deluxe_Edition_(Part_2).cbz`. O leitor reconhece também `Parte 02 de 03`, `Part 2 of 3` e `Pt. II`. Números de edição e volumes continuam independentes.
 3. No Canon, escolha **Encadernado** se as partes juntas contêm a história inteira. Se todas formarem uma única edição, vincule só esse número. Na última página de cada arquivo, use **Próxima parte** ou avance mais uma vez. O vínculo continua valendo para os arquivos seguintes.
@@ -40,6 +44,8 @@ Os CBZ, as capas e os caminhos das pastas ficam no aparelho e não entram no bac
 O leitor guarda a parte e a página. Para retomar em outro dispositivo, sincronize a conta e selecione os mesmos arquivos nele. Os CBZ ficam no aparelho. O exemplo da Batgirl marca as nove edições juntas apenas ao concluir o encadernado.
 
 ## Leitor de CBZ
+
+Arquivos como `Batman_Confidential_Issue_#15.cbz`, `Batman Confidential Issue 015.cbz` e `Batman Confidential #15.cbz` levam à mesma edição. Você pode manter o nome original. Ao concluir esse arquivo, o leitor marca apenas a #15 dentro de *Batman: The Wrath*. Se a série tiver várias versões, confira a lista e o ano antes de confirmar.
 
 1. Para sincronizar entre aparelhos, entre na sua conta. Abra **Abrir CBZ** no topo ou **Ler CBZ** numa história. O ícone de livro ao lado de um número vincula apenas aquela edição.
 2. Escolha ou arraste um CBZ sem senha. O leitor usa o nome do arquivo para sugerir opções. Por exemplo, `Batman_Year_One_The_Deluxe_Edition_TPB.cbz` vira uma busca por *Batman Year One*. Confira a lista e o ano. Se precisar, edite a busca e escolha a versão correta.

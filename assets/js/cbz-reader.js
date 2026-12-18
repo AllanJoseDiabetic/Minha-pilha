@@ -20,13 +20,15 @@
       </div>
       <div id="cbzLink" hidden>
         <div class="cbz-file"><span>${icon('file')}</span><div><strong id="cbzName"></strong><small id="cbzSize"></small></div><button id="cbzChange">Trocar</button></div>
-        <h3>Vincular à minha pilha</h3>
+        <h3 id="cbzLinkTitle">Vincular à minha pilha</h3>
         <p id="cbzLinkHint"></p>
         <div id="cbzSelection" hidden><div id="cbzTarget"></div><button id="cbzEdit">Alterar</button></div>
         <div id="cbzSearchArea">
           <label class="search">${icon('search')}<input type="search" id="cbzQuery" maxlength="190" aria-label="Buscar história ou edição" placeholder="Buscar por título ou número da edição"></label>
           <div id="cbzResults"></div>
         </div>
+        <p id="cbzPending" role="status"></p>
+        <button id="cbzEarlier" hidden></button>
         <div class="cbz-actions"><button id="cbzStart" hidden></button><button id="cbzUnlinked">Ler sem vincular</button></div>
       </div>
       <p id="cbzMessage" role="status"></p><p id="cbzPrivacy"></p>
@@ -111,6 +113,9 @@
     book = origin = selected = choices = null;
     localItem = null;
     sequence = [];
+    $('#cbzPending').textContent='';
+    $('#cbzEarlier').hidden=true;
+    $('#cbzEarlier').onclick=null;
     currentPart = partPlan = picking = null;
     loading=ready=false;
     $('#cbzPartsInput').value='';
@@ -161,11 +166,12 @@
     screen('Setup');
     $('#cbzDrop').focus();
   }
-  function search() {
+  function search(manual=false) {
     choices ||= model.catalogue(app.reader.rows());
     const results = $('#cbzResults');
     const query = $('#cbzQuery').value;
-    const hits = model.find(choices,query,80);
+    const exact = !manual && query===book.title ? model.suggestions(choices,query) : [];
+    const hits = exact.length ? exact : model.find(choices,query,80);
     results.replaceChildren();
     if (!hits.length) results.textContent = query ? 'Não encontrei uma correspondência. Tente um título mais curto ou leia sem vincular.' : 'Digite o título da história ou a série e o número.';
     for (const choice of hits) {
@@ -176,11 +182,37 @@
     }
     results.scrollTop = 0;
   }
-  function link(choice) {
+  function link(choice,reason='') {
     selected = choice;
+    $('#cbzLinkTitle').textContent=reason || 'Vincular à minha pilha';
+    $('#cbzLinkHint').textContent=currentPart ?
+      (choice?.issue?'Todas as partes pertencem a esta edição.':
+        choice?'O número da parte indica o arquivo. O vínculo vale para a história inteira.':
+        'Escolha a mesma história para todas as partes. Para vincular uma edição avulsa, busque pelo número com #.')+
+        ' A leitura só será marcada no fim da última parte.' :
+      'Ao avançar depois da última página, a leitura selecionada será marcada como lida nas listas vinculadas.';
     $('#cbzSelection').hidden = $('#cbzStart').hidden = !choice;
     $('#cbzSearchArea').hidden = !!choice;
-    $('#cbzStart').textContent = page>1 ? 'Continuar na pág. '+page : 'Vincular e ler';
+    $('#cbzStart').textContent = page>1 ? 'Continuar na pág. '+page : currentPart ? 'Ler parte '+currentPart.n : 'Vincular e ler';
+    $('#cbzEarlier').hidden=true;
+    $('#cbzEarlier').onclick=null;
+    $('#cbzPending').textContent='';
+    if (choice && currentPart?.n>1) {
+      updatePlan();
+      const {want,options=[]}=partPlan;
+      if (want<currentPart.n) {
+        const previous=options.length===1 && options[0];
+        $('#cbzPending').textContent='Você abriu a parte '+currentPart.n+'. A parte '+want+' ainda está pendente nesta lista.';
+        $('#cbzEarlier').textContent=previous?'Abrir parte '+want:'Selecionar as partes juntas';
+        $('#cbzEarlier').hidden=false;
+        $('#cbzEarlier').onclick=()=>{
+          if (!previous) { choose(choice); fileInput.click(); return; }
+          const batch=sequence;
+          choose(choice);
+          load(previous.file,previous,null,batch);
+        };
+      }
+    }
     if (choice) describe($('#cbzTarget'),choice);
     else search();
     message('');
@@ -235,6 +267,12 @@
       }
       localItem = item;
       sequence = currentPart ? (batch || window.PilhaFiles.siblings(item)) : [];
+      // A second manual selection in this tab can still use the previous
+      // files. Never blend a folder selection with a different directory.
+      if (currentPart?.n>1 && !batch && !item.path && lastFile?.owner===owner && lastFile.batch.length) {
+        const manual=lastFile.batch.filter(other=>!other.folder && other.id!==item.id);
+        sequence=parts.family(item,manual);
+      }
       book.file = file;
       book.title = model.titleFromFile(file.name) || file.name;
       const saved = model.bookmark(book.id,app.reader.points()[book.id]);
@@ -244,9 +282,6 @@
       $('#cbzName').textContent = file.name;
       $('#cbzSize').textContent = book.total+' páginas'+(resume?' · parou na pág. '+page:'');
       if (currentPart) $('#cbzSize').textContent=parts.label(currentPart)+' · '+$('#cbzSize').textContent;
-      $('#cbzLinkHint').textContent=currentPart ?
-        'O vínculo vale para todas as partes deste CBZ. A leitura será marcada só ao concluir a última parte.' :
-        'Ao avançar depois da última página, a leitura selecionada será marcada como lida nas listas vinculadas.';
       $('#cbzChoose').hidden = true;
       $('#cbzLink').hidden = false;
       $('#cbzQuery').value = book.title;
@@ -257,9 +292,28 @@
         return start(origin);
       }
       const previous = saved && resolve(saved.key,saved.issue);
+      // "Ler CBZ" on a collection may still open just one numbered issue.
+      const single=origin && !origin.issue && model.issueInStory(app.reader.row(origin.key),book.title);
+      if (single) {
+        link(single,'Edição encontrada');
+        $('#cbzStart').focus();
+        return;
+      }
       if (item && resume && (!saved.key || previous) &&
           (!origin || (origin.key===saved.key && origin.issue===saved.issue))) return start(previous);
-      link(origin || previous);
+      let inherited=null;
+      if (!origin && !previous && currentPart) {
+        const sibling=parts.siblingLink(sequence,item,app.reader.points(),model.bookmark);
+        inherited=sibling && resolve(sibling.key,sibling.issue);
+      }
+      let suggested=null;
+      if (!origin && !previous && !inherited && (currentPart || book.title.includes('#'))) {
+        choices ||= model.catalogue(app.reader.rows());
+        suggested=model.recommendation(choices,book.title,app.reader.order());
+      }
+      link(origin || previous || inherited || suggested,
+        origin?'':previous?'Vínculo salvo':inherited?'Mesmo vínculo da parte anterior':
+        suggested?(suggested.issue?'Edição encontrada':'História sugerida'):'');
       if (saved?.key && !origin && !selected) message('O vínculo anterior não está disponível. Escolha novamente.');
       if (selected) $('#cbzStart').focus();
     } catch (error) {
@@ -543,7 +597,7 @@
   $('#cbzStart').onclick = () => start(selected);
   $('#cbzUnlinked').onclick = () => start(null);
   $('#cbzEdit').onclick = () => { link(null); $('#cbzQuery').select(); };
-  $('#cbzQuery').oninput = search;
+  $('#cbzQuery').oninput = () => search(true);
   $('#cbzRelink').onclick = () => {
     generation++; controller?.abort(); releaseImage();
     screen('Setup'); link(selected && resolve(selected.key,selected.issue));

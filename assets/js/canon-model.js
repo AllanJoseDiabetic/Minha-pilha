@@ -57,7 +57,7 @@
   }
 
   function description(item) {
-    const base=(cbz.parts.parse(item.name)?.stem || item.name.replace(/\.cbz$/i,'')).replace(/_/g,' ').trim();
+    const base=cbz.stemFromFile(item.name);
     // A trailing year usually identifies the publication, not the series.
     const title = base.replace(/\s*[\[(](?:digital|scan|web|batcave|empire|zone|of\s+\d+|[^\])]*-(?:empire|team-dcp|mephisto))[^\])]*[\])]/gi,' ')
       .replace(/\s+\((?:19|20)\d{2}(?:-\d{2})?\)\s*$/,'').trim();

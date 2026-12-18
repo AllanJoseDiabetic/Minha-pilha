@@ -68,6 +68,33 @@
     }));
   }
 
+  // Source lists use positions as save keys. Freeze the old positions before
+  // inserting a missing row, including when the row is a companion.
+  function insertBefore(items, anchor, additions) {
+    if (!items) return;
+    const at = items.findIndex(item => item.title === anchor);
+    const missing = additions.filter(extra => !items.some(item => item.title === extra.title));
+    if (at < 0 || !missing.length) return;
+    items.forEach((item, index) => { item.key ??= index; });
+    items.splice(at, 0, ...missing);
+  }
+  const batman = (window.COMIC_ORDERS || []).find(item => item.id === 'batman-reading-order-the-modern-age-post-crisis');
+  if (batman) {
+    const opening = batman.sections.find(s => s.items.some(item => item.title === 'Batman: Birth of the Demon'));
+    insertBefore(opening?.items, 'Batman: The Killing Joke', [
+      { ...child('Batman: The Wrath', 'O especial apresenta o vilão. A história Wrath Child continua em quatro partes. Reúne Batman Special (1984) #1 e Batman Confidential #13–16.'), key: 'the-wrath' }
+    ]);
+    // Supplement the original order around Batman vs. The Undead (#44–48).
+    const nearUndead = batman.sections.flatMap(s => s.items).find(item => item.title === 'Batman: Face the Face')?.companions;
+    insertBefore(nearUndead, 'Batman vs. The Undead', [
+      { ...child('Batman Confidential: Blackhawk Down', 'Leitura complementar. Reúne Batman Confidential #36–39.'), key: 'blackhawk-down' },
+      { ...child('Batman Confidential: Ghosts', 'Leitura complementar. Reúne Batman Confidential #40–43.'), key: 'ghosts' }
+    ]);
+    insertBefore(nearUndead, 'The Brave and the Bold: The Lords of Luck', [
+      { ...child('Batman Confidential: Work That’s Never Done', 'Leitura complementar. Reúne Batman Confidential #49.'), key: 'work-thats-never-done' }
+    ]);
+  }
+
   const spider = (window.COMIC_ORDERS || []).find(item => item.id === 'spider-man-reading-order-the-spectacular-peter-parker-guide');
   function spiderFamily(title) {
     const rules = [

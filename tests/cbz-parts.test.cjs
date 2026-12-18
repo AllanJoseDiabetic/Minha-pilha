@@ -25,6 +25,34 @@ test('Batcave, Portuguese, roman numerals, abbreviated names and explicit totals
     'Partisans 1.cbz','Batman (2021).cbz','Capitulo 3.cbz','Year One.cbz','Batman #1 (1 of 6).cbz'])
     assert.equal(parts.parse(file),null,file);
 });
+test('Issue is only a number marker and never replaces a title or a file part',()=>{
+  for(const suffix of ['_Issue_#0439',' - ISSUE 439',' (Issue #00439)','_Issue_No._439','.Issue.439',
+    '_Issue_#439_(1)','_Issue_#439_(of_999)']){
+    const name='Detective_Comics'+suffix+'.CBZ';
+    assert.equal(cbz.titleFromFile(name),'Detective Comics #439');
+    assert.equal(canon.description({name}).number,'439');
+  }
+  assert.equal(cbz.titleFromFile('1st_Issue_Special_#9.cbz'),'1st Issue Special #9');
+  assert.equal(cbz.titleFromFile('The_Last_Issue.cbz'),'The Last Issue');
+  const a={...file(1),name:'Comic_Issue_#15_(Part_1).cbz'},b={...file(2),name:'Comic_#15_(Part_2).cbz'};
+  const other={...file(3),name:'Comic_Issue_#16_(Part_3).cbz'};
+  assert.deepEqual(parts.family(a,[a,b,other]),[a,b]);
+  const {items}=local.fromInput([a,b,other,{name:'Comic_Issue_#150.cbz'}]);
+  for(const query of ['Comic Issue #015','Comic #15']) assert.equal(local.select(items,{}, {query}).matches.length,2);
+  assert.equal(local.select(items,{}, {query:'Comic #2'}).matches.length,0);
+  assert.equal(local.select(items,{}, {query:'Part 2'}).matches[0].name,b.name);
+});
+test('only unambiguous earlier parts can suggest a saved link',()=>{
+  const a=file(1),b=file(2),c=file(3),list=[a,b,c],points=save(list,a,{},false);
+  const prior=(item,files=list)=>parts.siblingLink(files,item,points,cbz.bookmark);
+  assert.equal(prior(a),null);
+  assert.equal(prior(b).key,link.key);
+  assert.equal(prior(c).key,link.key);
+  assert.equal(prior(c,[...list,file(1,'',4)]),null);
+  assert.equal(prior(c,parts.family({...c,folder:'other'},list)),null);
+  save(list,b,points,false,{...link,key:'barbara:3:0'});
+  assert.equal(prior(c),null);
+});
 test('split books stay separate by series, folder, year, volume and number',()=>{
   const a=file(1),b=file(2);
   const collection=[b,{...b,folder:'other'},...['Batgirl Year One Vol 2','Batgirl','Batgirl Year One','Batgirl Year One Deluxe Edition (2020)','Batgirl Year One Deluxe Edition #9']

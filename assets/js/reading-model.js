@@ -86,6 +86,8 @@
     return '\uFEFF'+[['Lista','Leitura','Tipo','Data (ISO)','Avaliação','Anotação'],...rows.map(row=>[row.orderTitle,row.title,row.sessionId?'Releitura':'Leitura',row.date,row.rating||'',row.note])].map(row=>row.map(cell).join(';')).join('\r\n');
   }
   function search(entries,query) {
+    const issueModel=typeof module!=='undefined'?require('./issue-model.js'):root.PilhaIssues;
+    query=issueModel.cleanIssueLabel(String(query||'').trim().replace(/\.cbz$/i,''));
     const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     const words=norm(query).match(/[a-z0-9]+/g)||[];
     if(!words.length)return [];

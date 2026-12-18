@@ -163,25 +163,15 @@
   }
 
   function counts(order) {
-    let total = 0;
-    let read = 0;
-    order.sections.forEach((section, sectionIndex) => section.items.forEach((item, itemIndex) => {
-      const sectionKey = section.key ?? sectionIndex;
-      const keys = [keyFor(order.id, sectionKey, order.personal ? item.key : itemIndex), ...(item.companions || []).map((_, companionIndex) => keyFor(order.id, sectionKey, order.personal ? item.key : itemIndex, companionIndex))];
-      keys.forEach(key => { total++; if (isRead(key)) read++; });
-    }));
-    return { total, read, partial:(issueIndex.byOrder.get(order.id)||[]).filter(row=>issueView.status.get(row.key)?.partial).length, pct: total ? Math.round(read / total * 100) : 0 };
+    const rows = issueIndex.byOrder.get(order.id) || [], total = rows.length;
+    const read = rows.filter(row => isRead(row.key)).length;
+    const partial = rows.filter(row => issueView.status.get(row.key)?.partial).length;
+    return { total, read, partial, pct: total ? Math.round(read / total * 100) : 0 };
   }
 
   function entriesFor(order) {
-    const entries = [];
-    order.sections.forEach((section, sectionIndex) => section.items.forEach((item, itemIndex) => {
-      const sectionKey = section.key ?? sectionIndex;
-      const companions = item.companions || [];
-      entries.push({ key: keyFor(order.id, sectionKey, order.personal ? item.key : itemIndex), title: item.title, details: item.details || '', hasCompanions: companions.length > 0 });
-      companions.forEach((companion, companionIndex) => entries.push({ key: keyFor(order.id, sectionKey, order.personal ? item.key : itemIndex, companionIndex), title: companion.title, details: companion.details || '', isCompanion: true }));
-    }));
-    return entries;
+    return (issueIndex.byOrder.get(order.id) || []).map(({key,title,details,hasCompanions,isCompanion}) =>
+      ({key,title,details:details || '',hasCompanions,isCompanion}));
   }
 
   function readableEntriesFor(order) { return entriesFor(order); }
@@ -193,17 +183,8 @@
       if (step) return 'Canon · '+step.title;
     }
     const currentKey = state.current[order.id];
-    if (!currentKey) return 'Nenhum ponto marcado';
-    for (let sectionIndex = 0; sectionIndex < order.sections.length; sectionIndex++) {
-      for (let itemIndex = 0; itemIndex < order.sections[sectionIndex].items.length; itemIndex++) {
-        const item = order.sections[sectionIndex].items[itemIndex];
-        const sectionKey = order.sections[sectionIndex].key ?? sectionIndex;
-        const itemKey = keyFor(order.id, sectionKey, order.personal ? item.key : itemIndex);
-        if (currentKey === itemKey) return item.title;
-        if (currentKey.startsWith(itemKey + ':c')) return item.companions?.[Number(currentKey.split(':c')[1])]?.title || item.title;
-      }
-    }
-    return 'Nenhum ponto marcado';
+    const row = issueIndex.rows.get(currentKey);
+    return row?.orderId === order.id ? row.title : 'Nenhum ponto marcado';
   }
 
   function activeOrders() {
@@ -408,10 +389,12 @@
       if (era !== 'all' && String(section.key ?? sectionIndex) !== era) return '';
       const rows = section.items.map((item, itemIndex) => {
         const sectionKey = section.key ?? sectionIndex;
-        const mainKey = keyFor(order.id, sectionKey, order.personal ? item.key : itemIndex);
+        const groupKeys = window.PilhaIssues.groupKeys(order.id,sectionKey,item,itemIndex);
+        const mainKey = groupKeys[0];
         const allText = [item.title, item.details, ...(item.companions || []).flatMap(companion => [companion.title, companion.details])].join(' ');
-        if (!normalize(allText).includes(query)) return '';
-        const groupKeys = [mainKey, ...(item.companions || []).map((_, companionIndex) => keyFor(order.id, sectionKey, order.personal ? item.key : itemIndex, companionIndex))];
+        if (!normalize(allText).includes(query) && !(query.includes('#') &&
+            groupKeys.some(key=>issueIndex.rows.get(key).issues.some(issue=>
+              normalize(issue.title.replace(/\s*\((?:\d{4}|vol\. \d+)\)/,'')).endsWith(query))))) return '';
         const groupRead = groupKeys.filter(key => isRead(key)).length;
         const groupComplete = groupRead === groupKeys.length;
         const groupProgress = Math.round(groupRead / groupKeys.length * 100);
@@ -428,7 +411,7 @@
           return `<div class="comic-row ${companion ? 'companion-row' : ''} ${read ? 'is-read' : ''} ${current ? 'is-current' : ''}" data-key="${escapeHtml(key)}"><input class="check" type="checkbox" ${read ? 'checked' : ''} aria-label="Marcar ${escapeHtml(entry.title)} como lido"><span class="comic-copy"><strong class="comic-title">${escapeHtml(entry.title)}</strong>${partial?'<span class="issue-partial">Leitura parcial</span>':''}${entry.details ? `<span class="comic-details">${escapeHtml(entry.details)}</span>` : ''}<span class="reading-metadata">${read && date ? `<span class="read-date">✓ Lido em ${formatDate(date)}</span>` : ''}${state.ratings[key] ? `<span class="read-rating">${'★'.repeat(state.ratings[key])}</span>` : ''}${note ? '<span class="note-saved">● Nota salva</span>' : ''}</span></span><span class="row-actions">${arcAction}<button type="button" class="canon-here" title="Leitura Canon a partir desta história" aria-label="Iniciar Canon em ${escapeHtml(entry.title)}">${window.pilhaIcon("canon")} Canon</button><button class="read-cbz" type="button" aria-label="Ler CBZ de ${escapeHtml(entry.title)}">${window.pilhaIcon("book")} Ler CBZ</button><button class="note-btn ${note ? 'has-note' : ''}" type="button">${note || state.ratings[key] ? '✎ Avaliar / nota' : '☆ Avaliar / nota'}</button><button class="current-btn" type="button" title="${current ? 'Onde parei' : 'Marcar onde parei'}" aria-label="${current ? 'Onde parei' : 'Marcar onde parei'}: ${escapeHtml(entry.title)}">${current ? '★ Onde parei' : '☆ Marcar onde parei'}</button></span></div>${issueTree(key)}`;
         };
         const main = makeRow(item, mainKey, false, groupAction);
-        const companions = (item.companions || []).map((companion, companionIndex) => makeRow(companion, keyFor(order.id, sectionKey, order.personal ? item.key : itemIndex, companionIndex), true)).join('');
+        const companions = (item.companions || []).map((companion, companionIndex) => makeRow(companion, groupKeys[companionIndex+1], true)).join('');
         if (!main && !companions) return '';
         return `<article data-parent-key="${escapeHtml(mainKey)}" data-keys="${escapeHtml(groupKeys.join('|'))}" class="reading-group ${groupComplete ? 'group-complete' : groupRead ? 'group-partial' : ''}" style="--group-progress:${groupProgress}%">${main}${companions ? `<details class="group-details" data-detail="${escapeHtml(mainKey)}" ${expandAll || query || filter !== 'all' || expandedGroups.has(mainKey) ? 'open' : ''}><summary>${(item.companions || []).length} ${(item.companions || []).length === 1 ? 'item associado' : 'itens associados'} <span>Ver detalhes</span></summary><div class="companions">${companions}</div></details>` : ''}</article>`;
       }).join('');
@@ -534,7 +517,7 @@
   document.querySelectorAll('.filter').forEach(button => button.onclick = () => { filter = button.dataset.filter; document.querySelectorAll('.filter').forEach(item => item.classList.toggle('active', item === button)); renderOrder(); });
   document.querySelectorAll('.shelf-tab').forEach(button => button.onclick = () => { shelfView = button.dataset.shelf; renderFeatured(); });
   $('#eraFilter').onchange = event => { era = event.target.value; renderOrder(); };
-  $('#searchInput').oninput = event => { query = normalize(event.target.value.trim()); renderOrder(); };
+  $('#searchInput').oninput = event => { query = normalize(window.PilhaIssues.cleanIssueLabel(event.target.value.trim().replace(/\.cbz$/i,''))); renderOrder(); };
   $('#nextUnreadBtn').onclick = goToNextUnread;
   $('#favoriteOrderBtn').onclick = () => toggleOrderCollection(state.favoriteOrders, 'Ordem adicionada às favoritas', 'Ordem removida das favoritas');
   $('#queueOrderBtn').onclick = () => toggleOrderCollection(state.queueOrders, 'Ordem adicionada à sua pilha', 'Ordem removida da sua pilha');

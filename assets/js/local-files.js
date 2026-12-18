@@ -1,6 +1,7 @@
 (function(root) {
   'use strict';
   const cbz = typeof module==='object' ? require('./cbz-model.js') : root.PilhaCBZ;
+  const {cleanIssueLabel}=typeof module==='object'?require('./issue-model.js'):root.PilhaIssues;
   const collator = new Intl.Collator('pt-BR',{numeric:true,sensitivity:'base'});
   const byName = (a,b) => collator.compare(a.folder,b.folder) || a.folder.localeCompare(b.folder) ||
     collator.compare(a.name,b.name) ||
@@ -80,8 +81,11 @@
     return mark && mark.total===item.total ? mark : null;
   }
   function select(items,points,{folder='',query='',order='recent'}={}) {
-    const tokens = normalize(query).split(' ');
+    const clean = cleanIssueLabel(query.replace(/\.cbz$/i,''));
+    const tokens = normalize(clean).split(' ');
+    const number = clean.match(/#(\d+(?:\.\d+)?(?:AU|NOW)?|½)\s*$/i);
     const matches = items.filter(item=>(!folder || item.folder===folder) &&
+      (!number || (' '+normalize(cbz.stemFromFile(item.name))+' ').includes(' '+normalize(number[1])+' ')) &&
       tokens.every(token=>item.search.includes(token)));
     const opened = new Map();
     for (const item of matches) {

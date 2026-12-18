@@ -34,6 +34,12 @@ Referências usadas para as equivalências selecionadas:
 - [DC — histórico das séries de Batman](https://www.dc.com/blog/2025-09-10/knight-life-a-history-of-ongoing-batman-titles): séries e relançamentos.
 - [DC Universe Infinite — Batman (1940) #1](https://www.dcuniverseinfinite.com/comics/book/batman-1940-1/fc38500e-f6d5-439f-9f72-a9aeee0d4d1f): ano inicial da revista Batman.
 
+## Batman Confidential
+
+Em **Batman — Modern Age**, *Batman: The Wrath* aparece entre *Birth of the Demon* e *The Killing Joke*, seguindo a [ordem do Comic Book Treasury](https://www.comicbooktreasury.com/batman-reading-order-the-modern-age/). O volume reúne *Batman Special* (1984) #1 e *Batman Confidential* #13–16, conforme a [ficha da DC](https://www.dc.com/graphic-novels/batman-confidential-2007/batman-the-wrath).
+
+Para cobrir as 54 edições da série, a lista inclui três leituras complementares identificadas no [índice do DCU Guide](https://dcuguide.com/Batman_Confidential_Title_Index). A posição é uma escolha do Minha Pilha. *Blackhawk Down* (#36–39) e *Ghosts* (#40–43) vêm antes de *Batman vs. The Undead* (#44–48). *Work That’s Never Done* (#49) vem em seguida. As entradas anteriores conservam seus identificadores de progresso.
+
 ## Saves e banco de dados
 
 O campo privado `/piles/UID/issueRead` guarda uma string JSON `{ "read": true, "date": "..." }` por edição. A chave é codificada em hexadecimal UTF-8 como os demais mapas. `read:false` permanece registrado, impedindo que uma marca antiga de encadernado recoloque uma edição desmarcada. O servidor valida tipo e tamanho; o aplicativo valida a estrutura interna. A autenticação e o acesso exclusivo do dono continuam iguais.

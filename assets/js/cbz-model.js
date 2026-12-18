@@ -2,12 +2,13 @@
   'use strict';
   const zip = typeof module === 'object' ? require('../vendor/zip/zip.min.js') : root.zip;
   const parts = typeof module === 'object' ? require('./cbz-parts.js') : root.PilhaCBZParts;
+  const {cleanIssueLabel} = typeof module === 'object' ? require('./issue-model.js') : root.PilhaIssues;
   const types = {jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp', avif:'image/avif', gif:'image/gif', bmp:'image/bmp'};
   const collator = new Intl.Collator('en', {numeric:true, sensitivity:'base'});
   const maxPage = 64 * 1024 * 1024;
   const unsupported = 'Use um arquivo CBZ válido, sem senha, com páginas em JPG, PNG, WebP, AVIF, GIF ou BMP.';
-  const normalize = value => value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\b0+(\d+)\b/g,'$1');
+  const normalize = value => cleanIssueLabel(value).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+    .replace(/[^\p{L}\p{N}½]+/gu,' ').trim().replace(/\b0+(\d+)\b/g,'$1');
 
   // Use the ZIP directory, not the download name or modification date, to
   // recognise a renamed book. No pages need to be decompressed for the ID.
@@ -64,8 +65,12 @@
     }
   }
 
+  function stemFromFile(name) {
+    const stem=parts.parse(name)?.stem || cleanIssueLabel(name.replace(/\.cbz$/i,'')).trim();
+    return stem.replace(/(#\d+(?:\.\d+)?(?:AU|NOW)?)\s*\((?:(?:of|de)\s+)?\d{1,4}\)$/i,'$1');
+  }
   function titleFromFile(name) {
-    return (parts.parse(name)?.stem || name.replace(/\.cbz$/i,'')).replace(/_/g,' ')
+    return stemFromFile(name)
       .replace(/\s*\(\d{1,3}\)\s*$/,'')
       .replace(/\s*[\[(](?:digital|scan|batcave|web)[^\])]*[\])]/ig,' ')
       .replace(/\b(?:(?:the\s+)?(?:deluxe|absolute|expanded|special)\s+edition|tpb|hc|batcave(?:\.biz)?|digital)\b/ig,' ')
@@ -86,19 +91,48 @@
   }
 
   function find(choices, query, limit=30) {
+    query = /\.cbz$/i.test(query) ? titleFromFile(query) : cleanIssueLabel(query);
     const full = normalize(query);
     if (!full) return [];
     const clean = normalize(query.replace(/\((?:19|20)\d{2}\)/g,' ')) || full;
     const tokens = clean.split(' ');
+    const numbered = query.match(/#(\d+(?:\.\d+)?(?:AU|NOW)?|½)(?:\s+\(\d{4}\))?\s*$/i);
     const matches = [];
     for (const choice of choices) {
       const name = choice.search;
       const exact = choice.full===full;
+      if (numbered && choice.issue && !choice.label.toLowerCase().endsWith('#'+numbered[1].toLowerCase())) continue;
       const score = exact ? 0 : name===clean ? 1 : name.startsWith(clean+' ') ? 2 :
         name.includes(clean) ? 3 : tokens.every(t=>(' '+name+' ').includes(' '+t+' ')) ? 4 : 0;
       if (score || exact) matches.push({choice, score});
     }
     return matches.sort((a,b)=>a.score-b.score).slice(0,limit).map(m=>m.choice);
+  }
+
+  // The part number has already been removed. Prefer an exact collection
+  // unless the filename itself identifies an individual issue.
+  function suggestions(choices,title) {
+    const hits=find(choices,title,80);
+    const full=normalize(title);
+    const byVersion=hits.filter(hit=>hit.full===full);
+    if (byVersion.length) return byVersion;
+    const clean=normalize(title.replace(/\((?:19|20)\d{2}\)/g,' '));
+    const exact=hits.filter(hit=>hit.search===clean);
+    const single=exact.filter(hit=>hit.issue);
+    return single.length ? single : exact;
+  }
+  function recommendation(choices,title,orderId) {
+    const options=suggestions(choices,title);
+    const year=title.match(/\(((?:19|20)\d{2})\)\s*#/);
+    if (year && !options.some(option=>option.full===normalize(title))) return null;
+    const preferred=options.filter(option=>option.key.startsWith(orderId+':'));
+    if (preferred.length===1) return preferred[0];
+    return options.length===1 ? options[0] : null;
+  }
+  function issueInStory(row,title) {
+    if (!row || !title.includes('#')) return null;
+    const hit=recommendation(catalogue([row]),title,row.orderId);
+    return hit?.issue ? hit : null;
   }
 
   // Bookmarks share the private current (reading points) map with list markers.
@@ -115,7 +149,7 @@
     } catch { return null; }
   }
 
-  const api = {open, titleFromFile, catalogue, find, bookmark, parts};
+  const api = {open, stemFromFile, titleFromFile, catalogue, find, suggestions, recommendation, issueInStory, bookmark, parts};
   if (typeof module === 'object') module.exports = api;
   else root.PilhaCBZ = api;
 })(typeof window === 'undefined' ? {} : window);

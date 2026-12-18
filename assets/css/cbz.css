@@ -28,6 +28,8 @@ html:has(#cbzDialog[open]){overflow:hidden}
 .cbz-file>span{color:var(--yellow)}
 .cbz-file>div,#cbzTarget{flex:1;display:grid;gap:3px;font-size:13px;overflow-wrap:anywhere;min-width:0}
 #cbzDialog #cbzSelection{border-color:#8e7946;background:#2a2822}
+#cbzDialog #cbzPending{margin:14px 0 8px;color:#ffd879}
+#cbzDialog #cbzEarlier{width:100%;font-weight:600}
 #cbzSearchArea{margin-top:14px}
 #cbzSearchArea .search{background:#11151d;padding:10px}
 #cbzResults{max-height:27dvh;overflow-y:auto;margin:10px 0;font-size:13px;color:#aeb6c2}
